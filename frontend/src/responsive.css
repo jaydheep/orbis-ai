@@ -1,0 +1,142 @@
+/* ============================================================
+   Responsive layer. Loaded last so it overrides the base styles.
+   Phones (<=480), large phones (<=760, bottom tab bar), tablets (<=1100),
+   laptops (default), wide monitors (>=1536), 1080p+ and 4K (zoom).
+   ============================================================ */
+html{-webkit-text-size-adjust:100%;scroll-behavior:smooth}
+body{min-height:100dvh}
+img,svg,canvas{max-width:100%}
+.shell{width:100%;padding-left:max(20px,env(safe-area-inset-left));padding-right:max(20px,env(safe-area-inset-right))}
+.lbl-short{display:none}
+
+/* ---------- fluid type ---------- */
+.hero p{font-size:clamp(15px,2.4vw,18px)}
+.head h1{font-size:clamp(22px,5vw,32px)}
+.price b{font-size:clamp(24px,6vw,34px)}
+.prob-head b{font-size:clamp(30px,9vw,44px)}
+.bx-move{font-size:clamp(32px,8vw,46px)}
+.bx-name h2{font-size:clamp(22px,4.5vw,30px)}
+.bx-rank{font-size:clamp(34px,7vw,56px)}
+.lv-left h1{font-size:clamp(24px,5vw,30px)}
+.lv-note h2{font-size:clamp(19px,4vw,26px)}
+.lv-count b{font-size:clamp(24px,6vw,32px)}
+.bx-ctx{font-size:clamp(15px,2.2vw,17px)}
+
+/* ---------- grids that must never overflow ---------- */
+.news{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+.bx-reasons{grid-template-columns:repeat(auto-fill,minmax(min(270px,100%),1fr))}
+.bx-news{grid-template-columns:repeat(auto-fill,minmax(min(280px,100%),1fr))}
+.bp-watch,.bp-avoid{grid-template-columns:repeat(auto-fill,minmax(min(250px,100%),1fr))}
+.bx-av{grid-template-columns:repeat(auto-fill,minmax(min(260px,100%),1fr))}
+.card,.bx-in,.pick,.bx-reason,.news-item{min-width:0}
+.pick-top b,.bx-reason b,.news-item b{overflow-wrap:anywhere}
+
+/* ---------- charts and tables ---------- */
+.chart-card>div[style]{height:clamp(240px,48vw,420px)!important}
+.scroll{-webkit-overflow-scrolling:touch;overscroll-behavior-x:contain}
+table{min-width:620px}
+.daily{min-width:780px}
+tbody td:first-child,thead th:first-child{position:sticky;left:0;z-index:1;background:rgba(11,13,32,.97)}
+.range{max-width:100%;overflow-x:auto;scrollbar-width:none}
+.range::-webkit-scrollbar{display:none}
+.range button{white-space:nowrap}
+
+/* ---------- wide monitors ---------- */
+@media (min-width:1536px){.shell{max-width:1400px}}
+@media (min-width:1920px){.shell{max-width:1560px;zoom:1.12}}
+@media (min-width:2560px){.shell{max-width:1700px;zoom:1.35}}
+
+/* ---------- tablets and small laptops ---------- */
+@media (max-width:1100px){
+  .grid3{grid-template-columns:1fr 1fr}
+  .grid3>:last-child:nth-child(odd){grid-column:1/-1}
+  .bx-mid{grid-template-columns:1fr}
+  .bx-tiles{grid-template-columns:repeat(3,1fr)}
+  .cols{grid-template-columns:1fr}
+  .bp-row{grid-template-columns:44px 1fr 90px auto}
+  .bp-row .bp-levels{grid-column:1/-1;grid-template-columns:repeat(4,1fr)}
+  .bp-row .bp-why{grid-column:1/-1}
+  .nav .seg.tabs{max-width:100%;overflow-x:auto;scrollbar-width:none}
+  .nav .seg.tabs::-webkit-scrollbar{display:none}
+  .nav .seg.tabs button{white-space:nowrap}
+}
+
+/* ---------- phones and large phones: bottom tab bar ---------- */
+@media (max-width:760px){
+  .shell{padding-top:12px;padding-bottom:calc(104px + env(safe-area-inset-bottom));padding-left:max(14px,env(safe-area-inset-left));padding-right:max(14px,env(safe-area-inset-right))}
+  /* backdrop-filter would trap the fixed tab bar inside the header, so it is switched off here */
+  .nav{top:8px;gap:10px;padding:10px 12px;border-radius:16px;margin-bottom:18px;backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(10,12,28,.94)}
+  .brand{font-size:18px}
+  .nav .search{order:3;flex:1 1 100%;min-width:0}
+  .nav .seg.market{order:2;margin-left:auto}
+  .nav .seg.market button{padding:6px 11px;font-size:13px}
+  .nav .seg.tabs{order:9;position:fixed;left:max(10px,env(safe-area-inset-left));right:max(10px,env(safe-area-inset-right));bottom:calc(10px + env(safe-area-inset-bottom));z-index:60;display:grid;grid-template-columns:repeat(4,1fr);gap:2px;padding:6px;border-radius:22px;overflow:visible;background:rgba(9,11,29,.96);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);box-shadow:0 12px 44px rgba(0,0,0,.65);border:1px solid var(--line)}
+  .nav .seg.tabs button{flex-direction:column;justify-content:center;gap:3px;padding:9px 2px;font-size:11px;border-radius:16px}
+  .nav .seg.tabs button svg{width:19px;height:19px}
+  .lbl-full{display:none}.lbl-short{display:inline}
+  .grid3,.cols,.cols2,.lv-cols,.lv-two,.bx-two,.lists{grid-template-columns:1fr}
+  .card{padding:16px;border-radius:16px}
+  .hero{padding:6px 0 0}
+  .mood{flex-direction:column;align-items:flex-start;gap:8px}
+  .chart-head{align-items:flex-start}
+  .bx-in{padding:18px;border-radius:20px;gap:20px}
+  .bx-pick{border-radius:22px}
+  .bx-tiles,.bp-levels,.today-grid,.stats,.bp-sum,.lv-tiles{grid-template-columns:1fr 1fr}
+  .bp-row{grid-template-columns:1fr 1fr}
+  .bp-row .bp-levels{grid-template-columns:1fr 1fr}
+  .bp-row .ghost{grid-column:1/-1;justify-content:center}
+  .bx-top{gap:12px}
+  .bx-right{width:100%;justify-content:space-between}
+  .ai-top{flex-direction:column;align-items:flex-start}
+  .gauge{width:170px}
+  .daybar-lbl span:nth-child(2){display:none}
+  .lv-top{flex-direction:column;align-items:flex-start}
+  .lv-right{align-items:flex-start;width:100%}
+  .lv-count{text-align:left}.lv-count span{justify-content:flex-start}
+  .lv-step{min-width:78px}
+  .bp-head{align-items:flex-start}
+  .bp-budget input{width:120px}
+  .search input,.bp-budget input{font-size:16px} /* stops iOS zooming into inputs */
+  footer{font-size:12px;padding:0 6px}
+}
+
+/* ---------- small phones ---------- */
+@media (max-width:480px){
+  .bx-tiles,.bp-levels{grid-template-columns:1fr 1fr}
+  .bp-sum b,.lv-tiles b{font-size:19px}
+  .bx-rank{display:none}
+  .pill{font-size:12px;padding:5px 11px}
+  .brand em{display:none}
+  th,td{padding:10px 8px}
+  .prob-head{flex-direction:row;gap:8px}
+  .bx-move small,.bx-conv small{font-size:9px}
+  .pager{flex-wrap:wrap;gap:10px}
+}
+@media (max-width:360px){
+  .shell{padding-left:10px;padding-right:10px}
+  .bx-tiles,.today-grid,.stats,.bp-sum,.lv-tiles,.bp-levels{grid-template-columns:1fr}
+  .nav .seg.tabs button{font-size:10px}
+  .seg.market button{padding:6px 8px}
+}
+
+/* ---------- landscape phones (short screens) ---------- */
+@media (max-height:520px) and (orientation:landscape){
+  .nav{position:static}
+  .bx-orb{width:56px;height:56px}
+  .bx-load{padding:20px}
+}
+
+/* ---------- touch devices ---------- */
+@media (hover:none){
+  .pick:hover,.bp-card:hover,.bx-pick:hover,.news-item:hover,.bx-news a:hover{transform:none}
+}
+@media (pointer:coarse){
+  button,.seg button,.range button,.ghost{min-height:40px}
+  tr{-webkit-tap-highlight-color:rgba(124,92,255,.2)}
+}
+
+/* ---------- accessibility ---------- */
+@media (prefers-reduced-motion:reduce){
+  *,*:before,*:after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+:focus-visible{outline:2px solid var(--b);outline-offset:2px}

@@ -6,6 +6,13 @@ import Buy from "./components/Buy.jsx";
 import Live from "./components/Live.jsx";
 import Deepdive from "./components/Deepdive.jsx";
 
+const TABS = [
+  ["buy", Rocket, "Buy Stocks", "Buy"],
+  ["live", Radio, "Live Updates", "Live"],
+  ["picks", Crown, "Quick Picks", "Picks"],
+  ["scan", Radar, "Scanner", "Scan"],
+];
+
 export default function App() {
   const [market, setMarket] = useState("IN");
   const [tab, setTab] = useState("buy");
@@ -20,7 +27,7 @@ export default function App() {
       setQ("");
     }
   };
-  const go = (t) => { setTab(t); setSymbol(null); };
+  const go = (t) => { setTab(t); setSymbol(null); window.scrollTo({ top: 0, behavior: "smooth" }); };
 
   return (
     <>
@@ -36,15 +43,16 @@ export default function App() {
           </button>
           <form className="search" onSubmit={submit}>
             <Search size={16} />
-            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search symbol: TCS.NS, AAPL, ^NSEI..." />
+            <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search symbol: TCS.NS, AAPL, ^NSEI..." enterKeyHint="search" autoCapitalize="characters" />
           </form>
-          <div className="seg">
-            <button className={tab === "buy" ? "on" : ""} onClick={() => go("buy")}><Rocket size={14} /> Buy Stocks</button>
-            <button className={tab === "live" ? "on" : ""} onClick={() => go("live")}><Radio size={14} /> Live Updates</button>
-            <button className={tab === "picks" ? "on" : ""} onClick={() => go("picks")}><Crown size={14} /> Quick Picks</button>
-            <button className={tab === "scan" ? "on" : ""} onClick={() => go("scan")}><Radar size={14} /> Scanner</button>
-          </div>
-          <div className="seg">
+          <nav className="seg tabs" aria-label="Sections">
+            {TABS.map(([k, Icon, full, short]) => (
+              <button key={k} className={tab === k ? "on" : ""} onClick={() => go(k)}>
+                <Icon size={14} /><span className="lbl-full">{full}</span><span className="lbl-short">{short}</span>
+              </button>
+            ))}
+          </nav>
+          <div className="seg market">
             {[["IN", "🇮🇳 India"], ["US", "🇺🇸 US"]].map(([k, label]) => (
               <button key={k} className={market === k ? "on" : ""} onClick={() => { setMarket(k); setSymbol(null); }}>
                 {label}
