@@ -1,0 +1,194 @@
+import { useEffect, useState } from "react";
+import {
+  AlertTriangle, BarChart3, Ban, Globe, Layers, LineChart, Newspaper, RefreshCw, Rocket, ShieldCheck,
+  Sparkles, Tag, Target, ExternalLink, Zap, Search as SearchIcon, ArrowUpRight, ShieldAlert,
+} from "lucide-react";
+import { api } from "../api.js";
+import { money, pct } from "../util.js";
+import "../buy.css";
+
+const CAT = {
+  News: [Newspaper, "#00d4ff"], Earnings: [BarChart3, "#2dffb0"], Sector: [Layers, "#9b8bff"],
+  Technical: [LineChart, "#ffc857"], Macro: [Globe, "#ff7ad9"], Valuation: [Tag, "#ff9a3d"],
+};
+const STEPS = [
+  "Collecting each stock's full price history",
+  "Reading the latest headlines",
+  "Searching Google for fresh news and results",
+  "Checking sector, analyst and macro views",
+  "Ranking the best stocks to buy",
+];
+
+function plan(p) {
+  const price = p.price;
+  const m = p.expected_move_pct ?? 8;
+  const hot = (p.rsi14 ?? 50) > 70;
+  const stopPct = Math.max(4, Math.min(12, Math.abs(m) * 0.5));
+  return {
+    ...p, m, hot, stopPct,
+    target: price * (1 + m / 100), stop: price * (1 - stopPct / 100),
+    lo: hot ? price * 0.94 : price * 0.985, hi: hot ? price * 0.975 : price * 1.01, rr: m / stopPct,
+  };
+}
+
+function Spark({ d }) {
+  if (!d || d.length < 2) return null;
+  const mn = Math.min(...d), mx = Math.max(...d), w = 180, h = 54;
+  const pts = d.map((v, i) => `${(i / (d.length - 1)) * w},${h - 4 - ((v - mn) / (mx - mn || 1)) * (h - 8)}`).join(" ");
+  const up = d[d.length - 1] >= d[0];
+  const c = up ? "#2dffb0" : "#ff4d7a";
+  return (
+    <svg viewBox={`0 0 ${w} ${h}`} className="bx-spark">
+      <defs><linearGradient id={`g${up}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={c} stopOpacity=".35" /><stop offset="1" stopColor={c} stopOpacity="0" /></linearGradient></defs>
+      <polygon points={`0,${h} ${pts} ${w},${h}`} fill={`url(#g${up})`} />
+      <polyline points={pts} fill="none" stroke={c} strokeWidth="2" strokeLinejoin="round" />
+    </svg>
+  );
+}
+
+function Loading() {
+  const [i, setI] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setI((x) => Math.min(x + 1, STEPS.length - 1)), 4500);
+    return () => clearInterval(t);
+  }, []);
+  return (
+    <div className="card bx-load">
+      <div className="bx-orb"><Sparkles size={30} /></div>
+      <h2>Researching the best stocks to buy...</h2>
+      <ul>{STEPS.map((s, k) => (<li key={k} className={k < i ? "done" : k === i ? "now" : ""}><i />{s}</li>))}</ul>
+      <p className="muted">This does live Google research, so the first run can take 20-40 seconds.</p>
+    </div>
+  );
+}
+
+function Pick({ p0, i, onPick }) {
+  const p = plan(p0);
+  const reasons = p.reasons || [];
+  return (
+    <article className={`bx-pick r${i}`}>
+      <div className="bx-in">
+        <div className="bx-top">
+          <div className="bx-rank">#{i + 1}</div>
+          <div className="bx-name">
+            <div className="bx-tags"><span className="bx-buy"><Rocket size={13} /> BUY</span>{p.hot && <span className="bx-wait">Overbought: buy on a dip</span>}<span className="mono muted">{p.symbol} · {p.horizon || "3-6 months"}</span></div>
+            <h2>{p.name}</h2>
+            <p className="bx-thesis">{p.thesis}</p>
+          </div>
+          <div className="bx-right">
+            <div className="bx-move mono">{p.m > 0 ? "+" : ""}{p.m}%<small>expected upside</small></div>
+            <div className="bx-conv" style={{ background: `conic-gradient(var(--up) ${(p.conviction || 0) * 3.6}deg, rgba(255,255,255,.1) 0)` }}><span>{p.conviction ?? "-"}<small>conviction</small></span></div>
+          </div>
+        </div>
+
+        <div className="bx-mid">
+          <div className="bx-chart"><Spark d={p.spark} /><span className="mono">{money(p.currency, p.price)}</span><small className="muted">last 60 sessions</small></div>
+          <div className="bx-tiles">
+            <div><span>{p.hot ? "Wait for dip to" : "Buy zone"}</span><b className="mono">{money(p.currency, p.lo)} - {money(p.currency, p.hi)}</b></div>
+            <div><span><Target size={12} /> Target</span><b className="mono up">{money(p.currency, p.target)}</b></div>
+            <div><span><ShieldCheck size={12} /> Stop-loss</span><b className="mono down">{money(p.currency, p.stop)}</b></div>
+            <div><span>Reward : Risk</span><b className="mono">{p.rr.toFixed(1)} : 1</b></div>
+            <div><span>1 year</span><b className={`mono ${p.ret_1y >= 0 ? "up" : "down"}`}>{pct(p.ret_1y)}</b></div>
+            <div><span>RSI (14)</span><b className="mono">{p.rsi14}</b></div>
+          </div>
+        </div>
+
+        <div>
+          <h3 className="bx-h"><Zap size={16} /> Why you can buy it</h3>
+          <div className="bx-reasons">
+            {reasons.map((r, k) => {
+              const [Icon, col] = CAT[r.category] || CAT.Technical;
+              return (
+                <div key={k} className="bx-reason" style={{ "--c": col }}>
+                  <span className="bx-chip"><Icon size={13} /> {r.category}</span>
+                  <b>{r.title}</b>
+                  <p>{r.detail}</p>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {p.news?.length > 0 && (
+          <div>
+            <h3 className="bx-h"><Newspaper size={16} /> News behind this pick</h3>
+            <div className="bx-news">
+              {p.news.map((n, k) => (
+                <a key={k} href={n.url || undefined} target="_blank" rel="noreferrer">
+                  <small className="muted">{n.source} · {(n.published || "").slice(0, 10)}</small>
+                  <b>{n.title}</b>
+                  <ExternalLink size={13} />
+                </a>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div className="bx-two">
+          <div className="bx-box g"><h4><ArrowUpRight size={15} /> What can push it higher</h4><ul>{(p.catalysts || []).map((x, k) => <li key={k}>{x}</li>)}</ul></div>
+          <div className="bx-box r"><h4><ShieldAlert size={15} /> What can go wrong</h4><ul>{(p.key_risks || []).map((x, k) => <li key={k}>{x}</li>)}</ul></div>
+        </div>
+
+        {p.buy_advice && <div className="bx-advice"><Sparkles size={15} /> {p.buy_advice}</div>}
+        <button className="bp-btn" onClick={() => onPick(p.symbol)}>Open full analysis, chart and daily prices →</button>
+      </div>
+    </article>
+  );
+}
+
+export default function Buy({ market, onPick }) {
+  const [d, setD] = useState(null);
+  const [err, setErr] = useState(null);
+  const [n, setN] = useState(0);
+
+  useEffect(() => {
+    let alive = true;
+    setD(null);
+    setErr(null);
+    api.buy(market).then((r) => alive && setD(r)).catch((e) => alive && setErr(e.message));
+    return () => { alive = false; };
+  }, [market, n]);
+
+  if (err) return (<div className="card err"><AlertTriangle /> {err}<button className="ghost" onClick={() => setN(n + 1)}>Retry</button></div>);
+  if (!d) return (<div className="stack"><Loading /></div>);
+
+  return (
+    <div className="stack fade">
+      <section className="hero">
+        <span className="pill"><Rocket size={13} style={{ verticalAlign: -2 }} /> Buy Stocks · {market === "IN" ? "India NSE" : "US market"}</span>
+        <h1>Buy these. <span className="grad">Here is exactly why.</span></h1>
+        <p>Every pick comes with its news, results, sector and technical reasons, plus buy zone, target and stop-loss.</p>
+      </section>
+
+      <div className="bx-banner">
+        <div className="bx-bhead">
+          <span className={`bx-live ${d.grounded ? "on" : "off"}`}><i />{d.grounded ? "Live Google research" : "Price-history mode"}</span>
+          {d.model && <span className="mono muted">{d.model}</span>}
+          <span className="muted">{d.cached ? "Reused from a recent run" : "Fresh run"} · {(d.generated_at || "").slice(0, 16).replace("T", " ")} UTC</span>
+          <button className="ghost" onClick={() => setN(n + 1)}><RefreshCw size={14} /> Reload</button>
+        </div>
+        <p className="bx-ctx">{d.market_context}</p>
+        {!d.grounded && <p className="warn">Live news research failed ({d.error}). Showing picks from price history only.</p>}
+        {d.queries?.length > 0 && <div className="bx-q"><SearchIcon size={13} /> Searched: {d.queries.map((q, k) => <span key={k}>{q}</span>)}</div>}
+      </div>
+
+      {d.picks.map((p, i) => <Pick key={p.symbol} p0={p} i={i} onPick={onPick} />)}
+
+      {d.avoid?.length > 0 && (
+        <div className="card bx-avoid">
+          <h3 className="down"><Ban size={16} /> Not now</h3>
+          <div className="bx-av">{d.avoid.map((a) => (<div key={a.symbol}><b>{a.name}</b> <span className="mono muted">{a.symbol} · {money(a.currency, a.price)}</span><p>{a.reason}</p></div>))}</div>
+        </div>
+      )}
+
+      {d.sources?.length > 0 && (
+        <div className="card">
+          <h3><Globe size={16} /> Sources Gemini used</h3>
+          <div className="bx-src">{d.sources.map((s, k) => <a key={k} href={s.uri} target="_blank" rel="noreferrer">{s.title}</a>)}</div>
+        </div>
+      )}
+
+      <div className="card bp-note"><AlertTriangle size={16} /> These are AI research opinions, not guarantees. No stock is certain to rise. Target and stop-loss are rule-of-thumb levels from the price and expected move. Never invest money you cannot afford to lose.</div>
+    </div>
+  );
+}

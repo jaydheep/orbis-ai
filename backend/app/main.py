@@ -11,6 +11,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import buy as buy_mod
 from . import gemini
 from .indicators import forecast, history_points, score, summarize
 from .universe import UNIVERSE, currency_for, name_for
@@ -23,6 +24,7 @@ app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], a
 
 _hist_cache: dict = {}
 _scan_cache: dict = {}
+_rows_cache: dict = {}
 
 SYSTEM = (
     "You are a senior quantitative equity analyst. You receive full-history statistics, the latest trading sessions "
@@ -193,12 +195,8 @@ def _row(symbol: str, name: str):
             "pct_from_ath": s["pct_from_ath"]}
 
 
-@app.get("/api/scan")
-async def scan(market: str = "IN"):
-    market = market.upper()
-    if market not in UNIVERSE:
-        raise HTTPException(400, "market must be IN or US")
-    hit = _scan_cache.get(market)
+async def get_rows(market: str):
+    hit = _rows_cache.get(market)
     if hit and time.time() - hit[0] < 1200:
         return hit[1]
 
@@ -209,6 +207,29 @@ async def scan(market: str = "IN"):
     rows = await asyncio.to_thread(collect)
     if not rows:
         raise HTTPException(502, "Could not load market data right now. Try again shortly.")
+    _rows_cache[market] = (time.time(), rows)
+    return rows
+
+
+@app.get("/api/buy")
+async def buy_stocks(market: str = "IN"):
+    """Best stocks to buy, researched with Gemini + Google Search grounding (live news)."""
+    market = market.upper()
+    if market not in UNIVERSE:
+        raise HTTPException(400, "market must be IN or US")
+    return await buy_mod.run(market, get_rows, fetch_history, fetch_news)
+
+
+@app.get("/api/scan")
+async def scan(market: str = "IN"):
+    market = market.upper()
+    if market not in UNIVERSE:
+        raise HTTPException(400, "market must be IN or US")
+    hit = _scan_cache.get(market)
+    if hit and time.time() - hit[0] < 1200:
+        return hit[1]
+
+    rows = await get_rows(market)
     by_sym = {r["symbol"]: r for r in rows}
     ranked = sorted(rows, key=lambda r: r["score"], reverse=True)
 

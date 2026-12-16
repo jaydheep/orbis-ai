@@ -1,12 +1,13 @@
 import { useState } from "react";
-import { Sparkles, Search, Radar, Crown } from "lucide-react";
+import { Sparkles, Search, Radar, Crown, Rocket } from "lucide-react";
 import Scanner from "./components/Scanner.jsx";
 import Picks from "./components/Picks.jsx";
+import Buy from "./components/Buy.jsx";
 import Deepdive from "./components/Deepdive.jsx";
 
 export default function App() {
   const [market, setMarket] = useState("IN");
-  const [tab, setTab] = useState("picks");
+  const [tab, setTab] = useState("buy");
   const [symbol, setSymbol] = useState(null);
   const [q, setQ] = useState("");
 
@@ -18,6 +19,7 @@ export default function App() {
       setQ("");
     }
   };
+  const go = (t) => { setTab(t); setSymbol(null); };
 
   return (
     <>
@@ -36,8 +38,9 @@ export default function App() {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search symbol: TCS.NS, AAPL, ^NSEI..." />
           </form>
           <div className="seg">
-            <button className={tab === "picks" ? "on" : ""} onClick={() => { setTab("picks"); setSymbol(null); }}><Crown size={14} /> Buy Picks</button>
-            <button className={tab === "scan" ? "on" : ""} onClick={() => { setTab("scan"); setSymbol(null); }}><Radar size={14} /> Scanner</button>
+            <button className={tab === "buy" ? "on" : ""} onClick={() => go("buy")}><Rocket size={14} /> Buy Stocks</button>
+            <button className={tab === "picks" ? "on" : ""} onClick={() => go("picks")}><Crown size={14} /> Quick Picks</button>
+            <button className={tab === "scan" ? "on" : ""} onClick={() => go("scan")}><Radar size={14} /> Scanner</button>
           </div>
           <div className="seg">
             {[["IN", "🇮🇳 India"], ["US", "🇺🇸 US"]].map(([k, label]) => (
@@ -50,6 +53,8 @@ export default function App() {
 
         {symbol ? (
           <Deepdive symbol={symbol} onBack={() => setSymbol(null)} />
+        ) : tab === "buy" ? (
+          <Buy market={market} onPick={setSymbol} />
         ) : tab === "picks" ? (
           <Picks market={market} onPick={setSymbol} />
         ) : (
