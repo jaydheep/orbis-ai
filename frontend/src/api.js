@@ -12,4 +12,5 @@ async function get(path) {
 export const api = {
   scan: (market) => get(`/api/scan?market=${market}`),
   analyze: (symbol) => get(`/api/analyze/${encodeURIComponent(symbol)}`),
+  daily: (symbol, days) => get(`/api/daily/${encodeURIComponent(symbol)}?days=${days}`),
 };
