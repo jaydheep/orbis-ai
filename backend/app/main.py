@@ -14,6 +14,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from . import buy as buy_mod
 from . import gemini
 from .indicators import forecast, history_points, score, summarize
+from .live import router as live_router
 from .universe import UNIVERSE, currency_for, name_for
 
 load_dotenv()
@@ -21,6 +22,7 @@ load_dotenv()
 app = FastAPI(title="StockOracle AI")
 origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",")]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
+app.include_router(live_router)
 
 _hist_cache: dict = {}
 _scan_cache: dict = {}

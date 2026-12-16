@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Sparkles, Search, Radar, Crown, Rocket } from "lucide-react";
+import { Sparkles, Search, Radar, Crown, Rocket, Radio } from "lucide-react";
 import Scanner from "./components/Scanner.jsx";
 import Picks from "./components/Picks.jsx";
 import Buy from "./components/Buy.jsx";
+import Live from "./components/Live.jsx";
 import Deepdive from "./components/Deepdive.jsx";
 
 export default function App() {
@@ -39,6 +40,7 @@ export default function App() {
           </form>
           <div className="seg">
             <button className={tab === "buy" ? "on" : ""} onClick={() => go("buy")}><Rocket size={14} /> Buy Stocks</button>
+            <button className={tab === "live" ? "on" : ""} onClick={() => go("live")}><Radio size={14} /> Live Updates</button>
             <button className={tab === "picks" ? "on" : ""} onClick={() => go("picks")}><Crown size={14} /> Quick Picks</button>
             <button className={tab === "scan" ? "on" : ""} onClick={() => go("scan")}><Radar size={14} /> Scanner</button>
           </div>
@@ -55,6 +57,8 @@ export default function App() {
           <Deepdive symbol={symbol} onBack={() => setSymbol(null)} />
         ) : tab === "buy" ? (
           <Buy market={market} onPick={setSymbol} />
+        ) : tab === "live" ? (
+          <Live market={market} onPick={setSymbol} />
         ) : tab === "picks" ? (
           <Picks market={market} onPick={setSymbol} />
         ) : (
