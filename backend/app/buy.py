@@ -1,12 +1,13 @@
 import asyncio
 import json
 import time
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo
 
 from . import gemini
+from .live import CFG, _checkpoints
 
 _cache: dict = {}
-TTL = 6 * 3600  # free-tier search grounding has small daily limits, so results are reused for 6 hours
 
 SYSTEM = (
     "You are a senior equity research analyst. You can use Google Search. Base every claim on facts you actually "
@@ -14,6 +15,34 @@ SYSTEM = (
     "Never invent news, numbers or dates; if something cannot be verified, say so. Be specific and concise. "
     "This is for education, not financial advice."
 )
+
+
+def _slot(market: str):
+    """Research schedule: open+30min, then hourly, then the close. Returns (latest checkpoint <= now, next checkpoint).
+
+    Research is run once per slot and reused until the next checkpoint. Outside market hours and on weekends the
+    slot stays on the last close, so nothing is re-researched.
+    """
+    tz = ZoneInfo(CFG[market]["tz"])
+    now = datetime.now(tz)
+    latest = nxt = None
+    for k in range(-8, 9):
+        day = (now + timedelta(days=k)).date()
+        if day.weekday() >= 5:
+            continue
+        for t in _checkpoints(market, day, tz)[2]:
+            if t <= now and (latest is None or t > latest):
+                latest = t
+            if t > now and (nxt is None or t < nxt):
+                nxt = t
+    return latest, nxt
+
+
+def seconds_left(result: dict) -> int:
+    try:
+        return max(0, int((datetime.fromisoformat(result["valid_until"]) - datetime.now(timezone.utc)).total_seconds()))
+    except (KeyError, ValueError, TypeError):
+        return 0
 
 
 def _spark(df):
@@ -40,9 +69,15 @@ def _fallback(top, news_by, error):
 
 
 async def run(market, get_rows, fetch_history, fetch_news):
+    latest, nxt = _slot(market)
+    slot = latest.isoformat() if latest else "none"
     hit = _cache.get(market)
-    if hit and time.time() - hit[0] < TTL:
-        return {**hit[1], "cached": True}
+    if hit and hit["slot"] == slot:
+        return {**hit["result"], "cached": True}
+
+    now_utc = datetime.now(timezone.utc)
+    valid_ok = (nxt.astimezone(timezone.utc) if nxt else now_utc + timedelta(hours=1)).isoformat()
+    valid_retry = (now_utc + timedelta(minutes=10)).isoformat()  # failed runs are retried after 10 minutes
 
     rows = await get_rows(market)
     ranked = sorted(rows, key=lambda r: r["score"], reverse=True)
@@ -76,6 +111,7 @@ async def run(market, get_rows, fetch_history, fetch_news):
         "avoid (array of up to 3 objects: symbol, reason)."
     )
 
+    base = {"market": market, "slot": slot, "cached": False, "generated_at": now_utc.isoformat()}
     try:
         data, sources, queries, model = await gemini.ask_grounded(prompt, SYSTEM)
     except gemini.GeminiError as e:
@@ -84,10 +120,9 @@ async def run(market, get_rows, fetch_history, fetch_news):
                 r["spark"] = _spark(fetch_history(r["symbol"]))
             except Exception:  # noqa: BLE001
                 r["spark"] = []
-        return {"market": market, "grounded": False, "error": str(e), "model": None, "sources": [], "queries": [],
+        return {**base, "grounded": False, "error": str(e), "model": None, "sources": [], "queries": [],
                 "market_context": "Live news analysis is unavailable right now, so these picks use price history only.",
-                "picks": _fallback(top, news_by, str(e)), "avoid": [], "cached": False,
-                "generated_at": datetime.now(timezone.utc).isoformat()}
+                "picks": _fallback(top, news_by, str(e)), "avoid": [], "valid_until": valid_retry}
 
     picks = []
     for p in data.get("picks", []):
@@ -109,13 +144,12 @@ async def run(market, get_rows, fetch_history, fetch_news):
         if r:
             avoid.append({"symbol": r["symbol"], "name": r["name"], "currency": r["currency"], "price": r["price"], "reason": a.get("reason")})
     if not picks:
-        return {"market": market, "grounded": False, "error": "Gemini returned no usable picks", "model": model,
+        return {**base, "grounded": False, "error": "Gemini returned no usable picks", "model": model,
                 "sources": sources, "queries": queries, "market_context": data.get("market_context", ""),
-                "picks": _fallback(top, news_by, "no picks"), "avoid": avoid, "cached": False,
-                "generated_at": datetime.now(timezone.utc).isoformat()}
+                "picks": _fallback(top, news_by, "no picks"), "avoid": avoid, "valid_until": valid_retry}
 
-    result = {"market": market, "grounded": True, "error": None, "model": model, "sources": sources, "queries": queries,
-              "market_context": data.get("market_context", ""), "picks": picks[:5], "avoid": avoid, "cached": False,
-              "generated_at": datetime.now(timezone.utc).isoformat()}
-    _cache[market] = (time.time(), result)
+    result = {**base, "grounded": True, "error": None, "model": model, "sources": sources, "queries": queries,
+              "market_context": data.get("market_context", ""), "picks": picks[:5], "avoid": avoid,
+              "valid_until": valid_ok, "next_label": nxt.strftime("%a %H:%M") if nxt else None}
+    _cache[market] = {"slot": slot, "result": result}
     return result

@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 import yfinance as yf
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Response
 from fastapi.middleware.cors import CORSMiddleware
 
 from . import buy as buy_mod
@@ -214,12 +214,22 @@ async def get_rows(market: str):
 
 
 @app.get("/api/buy")
-async def buy_stocks(market: str = "IN"):
-    """Best stocks to buy, researched with Gemini + Google Search grounding (live news)."""
+async def buy_stocks(response: Response, market: str = "IN"):
+    """Best stocks to buy, researched with Gemini + Google Search grounding (live news).
+
+    Research runs once per checkpoint (open+30min, then hourly, then close). The response is also marked
+    cacheable so Vercel's CDN can serve it to everyone until the next checkpoint without waking the function.
+    """
     market = market.upper()
     if market not in UNIVERSE:
         raise HTTPException(400, "market must be IN or US")
-    return await buy_mod.run(market, get_rows, fetch_history, fetch_news)
+    result = await buy_mod.run(market, get_rows, fetch_history, fetch_news)
+    ttl = min(buy_mod.seconds_left(result), 172800)
+    if result.get("grounded") and ttl > 0:
+        response.headers["Cache-Control"] = f"public, s-maxage={ttl}, stale-while-revalidate=120"
+    else:
+        response.headers["Cache-Control"] = "no-store"
+    return result
 
 
 @app.get("/api/scan")

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   AlertTriangle, BarChart3, Ban, Globe, Layers, LineChart, Newspaper, RefreshCw, Rocket, ShieldCheck,
-  Sparkles, Tag, Target, ExternalLink, Zap, Search as SearchIcon, ArrowUpRight, ShieldAlert,
+  Sparkles, Tag, Target, ExternalLink, Zap, Search as SearchIcon, ArrowUpRight, ShieldAlert, Clock,
 } from "lucide-react";
 import { api } from "../api.js";
 import { money, pct } from "../util.js";
@@ -18,6 +18,7 @@ const STEPS = [
   "Checking sector, analyst and macro views",
   "Ranking the best stocks to buy",
 ];
+const fmt = (iso) => (iso ? new Date(iso).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "-");
 
 function plan(p) {
   const price = p.price;
@@ -57,7 +58,7 @@ function Loading() {
       <div className="bx-orb"><Sparkles size={30} /></div>
       <h2>Researching the best stocks to buy...</h2>
       <ul>{STEPS.map((s, k) => (<li key={k} className={k < i ? "done" : k === i ? "now" : ""}><i />{s}</li>))}</ul>
-      <p className="muted">This does live Google research, so the first run can take 20-40 seconds.</p>
+      <p className="muted">This does live Google research once per update slot, then everyone reuses it. The first run can take 20-40 seconds.</p>
     </div>
   );
 }
@@ -140,17 +141,32 @@ export default function Buy({ market, onPick }) {
   const [d, setD] = useState(null);
   const [err, setErr] = useState(null);
   const [n, setN] = useState(0);
+  const [tick, setTick] = useState(Date.now());
+
+  useEffect(() => { setD(null); }, [market]);
 
   useEffect(() => {
     let alive = true;
-    setD(null);
     setErr(null);
     api.buy(market).then((r) => alive && setD(r)).catch((e) => alive && setErr(e.message));
     return () => { alive = false; };
   }, [market, n]);
 
-  if (err) return (<div className="card err"><AlertTriangle /> {err}<button className="ghost" onClick={() => setN(n + 1)}>Retry</button></div>);
+  // Wake up every 30s; when the saved research expires (next checkpoint) fetch the new one automatically.
+  useEffect(() => {
+    const t = setInterval(() => setTick(Date.now()), 30000);
+    return () => clearInterval(t);
+  }, []);
+  useEffect(() => {
+    if (d?.valid_until && tick > Date.parse(d.valid_until) + 3000) setN((x) => x + 1);
+  }, [tick]);
+
+  if (err && !d) return (<div className="card err"><AlertTriangle /> {err}<button className="ghost" onClick={() => setN(n + 1)}>Retry</button></div>);
   if (!d) return (<div className="stack"><Loading /></div>);
+
+  const source = d.from_browser ? "Loaded instantly from your device, no new research was run."
+    : d.cached ? "Reused from the server's saved research."
+    : "Fresh research just ran.";
 
   return (
     <div className="stack fade">
@@ -164,12 +180,17 @@ export default function Buy({ market, onPick }) {
         <div className="bx-bhead">
           <span className={`bx-live ${d.grounded ? "on" : "off"}`}><i />{d.grounded ? "Live Google research" : "Price-history mode"}</span>
           {d.model && <span className="mono muted">{d.model}</span>}
-          <span className="muted">{d.cached ? "Reused from a recent run" : "Fresh run"} · {(d.generated_at || "").slice(0, 16).replace("T", " ")} UTC</span>
-          <button className="ghost" onClick={() => setN(n + 1)}><RefreshCw size={14} /> Reload</button>
+          <button className="ghost" onClick={() => setN(n + 1)}><RefreshCw size={14} /> Check for update</button>
+        </div>
+        <div className="bx-sched">
+          <span><Clock size={13} /> Researched <b>{fmt(d.generated_at)}</b></span>
+          <span>Next fresh research <b>{fmt(d.valid_until)}</b></span>
+          <span className="muted">{source}</span>
         </div>
         <p className="bx-ctx">{d.market_context}</p>
-        {!d.grounded && <p className="warn">Live news research failed ({d.error}). Showing picks from price history only.</p>}
+        {!d.grounded && <p className="warn">Live news research failed ({d.error}). Showing picks from price history only. It will retry automatically in a few minutes.</p>}
         {d.queries?.length > 0 && <div className="bx-q"><SearchIcon size={13} /> Searched: {d.queries.map((q, k) => <span key={k}>{q}</span>)}</div>}
+        <p className="muted bx-rule">Research refreshes 30 minutes after the market opens, then every hour until the close. In between, this page reuses the saved result.</p>
       </div>
 
       {d.picks.map((p, i) => <Pick key={p.symbol} p0={p} i={i} onPick={onPick} />)}
