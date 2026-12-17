@@ -1,3 +1,9 @@
 .bx-sched{display:flex;gap:10px 22px;flex-wrap:wrap;align-items:center;font-size:13px;margin-bottom:14px}
 .bx-sched span{display:inline-flex;gap:6px;align-items:center}.bx-sched b{color:var(--txt);font-family:'JetBrains Mono',monospace}
 .bx-rule{font-size:12.5px;margin-top:12px;line-height:1.5}
+footer .credit{display:flex;justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;font-size:14px;color:var(--txt);margin-bottom:10px}
+footer .credit a{font-weight:700;text-decoration:none;background:linear-gradient(90deg,var(--a),var(--b),var(--up));-webkit-background-clip:text;background-clip:text;color:transparent}
+footer .credit a:hover{filter:brightness(1.25)}
+.credit-logo{display:grid;place-items:center;width:26px;height:26px;border-radius:9px;background:linear-gradient(135deg,var(--a),var(--b));box-shadow:0 0 16px rgba(124,92,255,.55)}
+.credit-dot{color:var(--mut)}
+footer p{line-height:1.5}

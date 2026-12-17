@@ -78,7 +78,13 @@ export default function App() {
         )}
 
         <footer>
-          Educational project powered by Gemini. Predictions are model opinions, not financial advice. Markets are unpredictable; invest responsibly.
+          <div className="credit">
+            <span className="credit-logo"><Sparkles size={14} /></span>
+            <span>Created by <a href="https://github.com/jaydheep" target="_blank" rel="noreferrer">Jaydheep R</a></span>
+            <span className="credit-dot">·</span>
+            <span>© 2026</span>
+          </div>
+          <p>Educational project powered by Gemini. Predictions are model opinions, not financial advice. Markets are unpredictable; invest responsibly.</p>
         </footer>
       </div>
     </>
