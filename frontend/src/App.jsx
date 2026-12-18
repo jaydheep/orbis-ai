@@ -1,15 +1,17 @@
 import { useState } from "react";
-import { Sparkles, Search, Radar, Crown, Rocket, Radio, BookOpen } from "lucide-react";
+import { Sparkles, Search, Radar, Crown, Rocket, Radio, BookOpen, Gem } from "lucide-react";
 import Scanner from "./components/Scanner.jsx";
 import Picks from "./components/Picks.jsx";
 import Buy from "./components/Buy.jsx";
 import Live from "./components/Live.jsx";
 import Guide from "./components/Guide.jsx";
+import Metals from "./components/Metals.jsx";
 import Deepdive from "./components/Deepdive.jsx";
 
 const TABS = [
   ["buy", Rocket, "Buy Stocks", "Buy"],
   ["live", Radio, "Live Updates", "Live"],
+  ["metals", Gem, "Gold & Silver", "Gold"],
   ["guide", BookOpen, "Order Guide", "Guide"],
   ["picks", Crown, "Quick Picks", "Picks"],
   ["scan", Radar, "Scanner", "Scan"],
@@ -69,6 +71,8 @@ export default function App() {
           <Buy market={market} onPick={setSymbol} />
         ) : tab === "live" ? (
           <Live market={market} onPick={setSymbol} />
+        ) : tab === "metals" ? (
+          <Metals market={market} />
         ) : tab === "guide" ? (
           <Guide market={market} />
         ) : tab === "picks" ? (
