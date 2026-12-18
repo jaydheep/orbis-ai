@@ -6,5 +6,6 @@ import yfinance as yf
 os.makedirs("/tmp/yf-cache", exist_ok=True)
 yf.set_tz_cache_location("/tmp/yf-cache")
 
-# Importing registers the /api/metals routes on the shared router that main.py includes.
+# Importing registers these routes on the shared router that main.py includes.
 from . import metals  # noqa: E402,F401
+from . import hub  # noqa: E402,F401

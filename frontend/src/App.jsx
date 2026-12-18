@@ -1,27 +1,39 @@
 import { useState } from "react";
-import { Sparkles, Search, Radar, Crown, Rocket, Radio, BookOpen, Gem } from "lucide-react";
+import {
+  Sparkles, Search, Radar, Crown, Rocket, Radio, BookOpen, Gem, Cpu, Bitcoin, Landmark, Globe, LayoutGrid, Menu,
+} from "lucide-react";
 import Scanner from "./components/Scanner.jsx";
 import Picks from "./components/Picks.jsx";
 import Buy from "./components/Buy.jsx";
 import Live from "./components/Live.jsx";
 import Guide from "./components/Guide.jsx";
 import Metals from "./components/Metals.jsx";
+import Hub from "./components/Hub.jsx";
 import Deepdive from "./components/Deepdive.jsx";
 
+// id, icon, full label, short label (phone dock), description (More menu)
 const TABS = [
-  ["buy", Rocket, "Buy Stocks", "Buy"],
-  ["live", Radio, "Live Updates", "Live"],
-  ["metals", Gem, "Gold & Silver", "Gold"],
-  ["guide", BookOpen, "Order Guide", "Guide"],
-  ["picks", Crown, "Quick Picks", "Picks"],
-  ["scan", Radar, "Scanner", "Scan"],
+  ["buy", Rocket, "Buy Stocks", "Buy", "AI picks with reasons and timing"],
+  ["live", Radio, "Live Updates", "Live", "30 min after open, then hourly"],
+  ["metals", Gem, "Gold & Silver", "Gold", "Live metal rates and history"],
+  ["ai", Cpu, "Tech & AI", "AI", "Latest AI news and AI stocks"],
+  ["crypto", Bitcoin, "Crypto", "Crypto", "Bitcoin, Ethereum and more"],
+  ["economy", Landmark, "Economy", "Macro", "Rates, rupee, oil, inflation"],
+  ["world", Globe, "World Markets", "World", "Global indices heatmap"],
+  ["sectors", LayoutGrid, "Sectors", "Sectors", "Which sectors lead or lag"],
+  ["guide", BookOpen, "Order Guide", "Guide", "Delivery, Intraday, MTF explained"],
+  ["picks", Crown, "Quick Picks", "Picks", "Fast buy list with allocation"],
+  ["scan", Radar, "Scanner", "Scan", "Up, down and trending stocks"],
 ];
+const PRIMARY = ["buy", "live", "metals", "ai"];
+const HUBS = ["ai", "crypto", "economy", "world", "sectors"];
 
 export default function App() {
   const [market, setMarket] = useState("IN");
   const [tab, setTab] = useState("buy");
   const [symbol, setSymbol] = useState(null);
   const [q, setQ] = useState("");
+  const [more, setMore] = useState(false);
 
   const submit = (e) => {
     e.preventDefault();
@@ -31,7 +43,8 @@ export default function App() {
       setQ("");
     }
   };
-  const go = (t) => { setTab(t); setSymbol(null); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const go = (t) => { setTab(t); setSymbol(null); setMore(false); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const inMore = !PRIMARY.includes(tab);
 
   return (
     <>
@@ -49,12 +62,15 @@ export default function App() {
             <Search size={16} />
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search symbol: TCS.NS, AAPL, ^NSEI..." enterKeyHint="search" autoCapitalize="characters" />
           </form>
-          <nav className="seg tabs" aria-label="Sections">
-            {TABS.map(([k, Icon, full, short]) => (
-              <button key={k} className={tab === k ? "on" : ""} onClick={() => go(k)}>
+          <nav className="seg dock" aria-label="Sections">
+            {TABS.filter((t) => PRIMARY.includes(t[0])).map(([k, Icon, full, short]) => (
+              <button key={k} className={tab === k && !more ? "on" : ""} onClick={() => go(k)}>
                 <Icon size={14} /><span className="lbl-full">{full}</span><span className="lbl-short">{short}</span>
               </button>
             ))}
+            <button className={more || inMore ? "on" : ""} onClick={() => setMore(!more)} aria-expanded={more}>
+              <Menu size={14} /><span className="lbl-full">{inMore && !more ? TABS.find((t) => t[0] === tab)[2] : "More"}</span><span className="lbl-short">More</span>
+            </button>
           </nav>
           <div className="seg market">
             {[["IN", "🇮🇳 India"], ["US", "🇺🇸 US"]].map(([k, label]) => (
@@ -65,6 +81,19 @@ export default function App() {
           </div>
         </header>
 
+        {more && (
+          <>
+            <div className="more-ov" onClick={() => setMore(false)} />
+            <div className="more-panel" role="menu">
+              {TABS.filter((t) => !PRIMARY.includes(t[0])).map(([k, Icon, full, , desc]) => (
+                <button key={k} className={tab === k ? "on" : ""} onClick={() => go(k)}>
+                  <span className="mi"><Icon size={18} /></span><span><b>{full}</b><small>{desc}</small></span>
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+
         {symbol ? (
           <Deepdive symbol={symbol} onBack={() => setSymbol(null)} />
         ) : tab === "buy" ? (
@@ -73,6 +102,8 @@ export default function App() {
           <Live market={market} onPick={setSymbol} />
         ) : tab === "metals" ? (
           <Metals market={market} />
+        ) : HUBS.includes(tab) ? (
+          <Hub key={tab} topic={tab} onPick={setSymbol} />
         ) : tab === "guide" ? (
           <Guide market={market} />
         ) : tab === "picks" ? (

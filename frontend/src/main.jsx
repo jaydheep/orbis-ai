@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import App from "./App.jsx";
 import "./styles.css";
 import "./buy-extra.css";
-import "./responsive.css"; // must stay last: screen-size adjustments override the base styles
+import "./responsive.css"; // screen-size adjustments override the base styles
+import "./nav.css"; // navigation dock and More menu, last so it wins
 
 createRoot(document.getElementById("root")).render(<App />);

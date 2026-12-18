@@ -36,6 +36,7 @@ export const api = {
     return data;
   },
   pulse: (market) => get(`/api/pulse?market=${market}`),
+  hub: (topic) => get(`/api/hub/${topic}`),
   metals: () => get("/api/metals"),
   metal: (key, range) => get(`/api/metals/${key}?range=${range}`),
   live: (market) => get(`/api/live?market=${market}`),
