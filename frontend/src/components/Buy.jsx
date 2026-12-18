@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import {
-  AlertTriangle, BarChart3, Ban, Globe, Layers, LineChart, Newspaper, RefreshCw, Rocket, ShieldCheck,
-  Sparkles, Tag, Target, ExternalLink, Zap, Search as SearchIcon, ArrowUpRight, ShieldAlert, Clock, TrendingUp, TrendingDown, History,
+  AlertTriangle, ArrowRight, BarChart3, Ban, CalendarDays, Globe, Hourglass, Layers, LineChart, Newspaper, RefreshCw, Rocket, ShieldCheck,
+  Sparkles, Tag, Target, ExternalLink, Zap, Search as SearchIcon, ArrowUpRight, ShieldAlert, Clock, TrendingUp, TrendingDown, History, Flame,
 } from "lucide-react";
 import { api } from "../api.js";
 import { money, pct } from "../util.js";
+import Pulse from "./Pulse.jsx";
 import "../buy.css";
+import "../when.css";
 
 const CAT = {
   News: [Newspaper, "#00d4ff"], Earnings: [BarChart3, "#2dffb0"], Sector: [Layers, "#9b8bff"],
@@ -14,11 +16,17 @@ const CAT = {
 const STEPS = [
   "Collecting each stock's full price history",
   "Reading the latest headlines",
-  "Searching Google for fresh news and results",
-  "Checking sector, analyst and macro views",
-  "Ranking the best stocks to buy",
+  "Searching Google for fresh news, results and macro events",
+  "Checking war, oil, gold, rates and sector views",
+  "Building the timeline and ranking the best buys",
 ];
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "-");
+const fmtDate = (s) => {
+  if (!s) return "-";
+  const d = /^\d{4}-\d{2}-\d{2}$/.test(s) ? new Date(`${s}T00:00:00`) : null;
+  return d && !isNaN(d) ? d.toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" }) : s;
+};
 const signed = (c, v) => `${v >= 0 ? "+" : "−"}${money(c, Math.abs(v))}`;
 
 function plan(p) {
@@ -78,7 +86,6 @@ function Outlook({ p }) {
         <h3><Target size={16} /> Price outlook for the next {p.horizon || "3-6 months"}</h3>
         <span className="bx-basis"><Newspaper size={12} /> News <i>+</i> <History size={12} /> Full history</span>
       </div>
-
       <div className="bx-out-grid">
         <div className="bx-o up">
           <span className="lbl"><TrendingUp size={15} /> Can rise to</span>
@@ -99,7 +106,6 @@ function Outlook({ p }) {
           <small>if the risks play out</small>
         </div>
       </div>
-
       <div className="bx-ladder" aria-hidden="true">
         <div className="bx-track" />
         <i className="mk bear" style={{ left: at(p.bearP) }} />
@@ -107,16 +113,112 @@ function Outlook({ p }) {
         <i className="mk base" style={{ left: at(p.target) }} />
         <i className="mk bull" style={{ left: at(p.bullP) }} />
       </div>
-
       <div className="bx-scen">
         <div className="bull"><span>Best case</span><b className="mono">{money(c, p.bullP)}</b><small className="up">{pct(p.bull / 100)}</small></div>
         <div className="base"><span>Expected</span><b className="mono">{money(c, p.target)}</b><small className="up">{pct(p.m / 100)}</small></div>
         <div className="bear"><span>Worst case</span><b className="mono">{money(c, p.bearP)}</b><small className="down">{pct(p.bear / 100)}</small></div>
       </div>
-
       {p.scenario_note && <p className="bx-snote">{p.scenario_note}</p>}
       {h && (
         <p className="bx-hist"><History size={14} /> <span>Since {h.since}, this stock ended higher in <b>{Math.round(h.win_rate * 100)}%</b> of 6-month periods. A typical 6-month move was <b className="mono">{pct(h.p10, 0)}</b> to <b className="mono">{pct(h.p90, 0)}</b> (middle <b className="mono">{pct(h.p50, 0)}</b>).</span></p>
+      )}
+    </section>
+  );
+}
+
+function nearest(ttt, side, x) {
+  const t = ttt?.[side];
+  if (!t) return null;
+  const keys = Object.keys(t).filter((k) => t[k]).map(Number);
+  if (!keys.length) return null;
+  const k = keys.reduce((a, b) => (Math.abs(b - x) < Math.abs(a - x) ? b : a));
+  return { k, ...t[k] };
+}
+
+function When({ p }) {
+  const up = nearest(p.ttt, "up", Math.abs(p.m));
+  const dn = nearest(p.ttt, "down", Math.abs(p.bear));
+  const dt = p.days_to_target, td = p.target_dates;
+  const season = p.season;
+  const nowM = new Date().getMonth();
+  const ranked = season ? Object.entries(season).filter(([, v]) => v.n >= 5).sort((a, b) => b[1].avg - a[1].avg) : [];
+  const strong = ranked.slice(0, 2).map(([k]) => MONTHS[k - 1]);
+  const weak = ranked.slice(-2).reverse().map(([k]) => MONTHS[k - 1]);
+  const tl = p.timeline || [];
+  const dir = { up: [TrendingUp, "up"], down: [TrendingDown, "down"], sideways: [ArrowRight, "sideways"] };
+  const weeks = (d) => Math.max(1, Math.round(d / 5));
+
+  return (
+    <section className="bx-when">
+      <h3><CalendarDays size={16} /> When can it move? Days, dates and timing</h3>
+
+      <div className="bx-w3">
+        <div className="up">
+          <span><Hourglass size={12} style={{ verticalAlign: -2 }} /> Reach the expected price</span>
+          {dt ? <b className="mono">~{dt.likely} days</b> : <b className="mono">-</b>}
+          <small>{dt ? `Range ${dt.min} to ${dt.max} days.` : "No AI estimate available."}{td ? ` Likely around ${fmtDate(td.likely)} (earliest ${fmtDate(td.earliest)}, latest ${fmtDate(td.latest)}).` : ""}</small>
+        </div>
+        <div className="up">
+          <span><History size={12} style={{ verticalAlign: -2 }} /> History: time to rise</span>
+          {up ? <b className="mono">+{up.k}% in ~{weeks(up.median)} wks</b> : <b className="mono">-</b>}
+          <small>{up ? `In its past, a ${up.k}% rise took a median of ${up.median} trading days (typical ${up.p25} to ${up.p75}). It happened within a year in ${Math.round(up.hit * 100)}% of starts.` : "Not enough history."}</small>
+        </div>
+        <div className="dn">
+          <span><History size={12} style={{ verticalAlign: -2 }} /> History: time to fall</span>
+          {dn ? <b className="mono">−{dn.k}% in ~{weeks(dn.median)} wks</b> : <b className="mono">-</b>}
+          <small>{dn ? `A ${dn.k}% drop took a median of ${dn.median} trading days (typical ${dn.p25} to ${dn.p75}) and happened within a year in ${Math.round(dn.hit * 100)}% of starts.` : "Not enough history."}</small>
+        </div>
+      </div>
+
+      {season && (
+        <div>
+          <h3 style={{ marginBottom: 10 }}><CalendarDays size={14} /> Which months it usually rises or falls</h3>
+          <div className="bx-months">
+            {MONTHS.map((m, i) => {
+              const v = season[String(i + 1)];
+              const a = v?.avg ?? 0;
+              const bg = a >= 0 ? `rgba(45,255,176,${Math.min(0.15 + a * 5, 0.85)})` : `rgba(255,77,122,${Math.min(0.15 + Math.abs(a) * 5, 0.85)})`;
+              return (<div key={m} className={`bx-mo ${i === nowM ? "now" : ""}`} style={{ background: v ? bg : "rgba(255,255,255,.05)" }} title={v ? `${m}: average ${pct(a, 1)}, up in ${Math.round(v.win * 100)}% of years` : m}>{m}<b>{v ? pct(a, 1) : "-"}</b></div>);
+            })}
+          </div>
+          {strong.length > 0 && <p className="bx-msum" style={{ marginTop: 10 }}>Usually strongest in <b>{strong.join(" and ")}</b>, weakest in <b>{weak.join(" and ")}</b>. White outline = this month. Past seasonality is a tendency, not a promise.</p>}
+        </div>
+      )}
+
+      {tl.length > 0 && (
+        <div>
+          <h3 style={{ marginBottom: 12 }}><Clock size={14} /> Expected path, phase by phase (based on news and events)</h3>
+          <div className="bx-tl">
+            {tl.map((ph, k) => {
+              const [Icon, cls] = dir[ph.direction] || dir.sideways;
+              return (
+                <div key={k} className={`bx-ph ${cls}`}>
+                  <span className="bx-dot"><Icon size={13} /></span>
+                  <div>
+                    <div className="when">{ph.window}<em>{ph.expected_move_pct != null ? pct(ph.expected_move_pct / 100) : ""} {ph.direction === "up" ? "expected rise" : ph.direction === "down" ? "possible dip" : "sideways"}</em></div>
+                    <p>{ph.reason}</p>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      )}
+
+      {p.key_dates?.length > 0 && (
+        <div>
+          <h3 style={{ marginBottom: 10 }}><CalendarDays size={14} /> Dates to watch</h3>
+          <div className="bx-kd">{p.key_dates.map((k, i) => (<div key={i}><span className={`d ${k.impact}`}>{fmtDate(k.date)}</span><span>{k.event}</span></div>))}</div>
+        </div>
+      )}
+
+      {p.macro_sensitivity?.length > 0 && (
+        <div>
+          <h3 style={{ marginBottom: 10 }}><Flame size={14} /> If this happens, what does it do to this stock?</h3>
+          <div className="bx-ms">{p.macro_sensitivity.map((m, i) => (
+            <div key={i}><div className="t"><span>{m.event}</span><span className={`pill2 ${m.effect}`}>{m.effect === "up" ? "Helps" : m.effect === "down" ? "Hurts" : "Neutral"}</span></div><p>{m.how}</p></div>
+          ))}</div>
+        </div>
       )}
     </section>
   );
@@ -141,6 +243,7 @@ function Pick({ p0, i, onPick }) {
         </div>
 
         <Outlook p={p} />
+        <When p={p} />
 
         <div className="bx-tiles bx-tiles6">
           <div><span>{p.hot ? "Wait for dip to" : "Buy zone"}</span><b className="mono">{money(p.currency, p.lo)} - {money(p.currency, p.hi)}</b></div>
@@ -199,6 +302,7 @@ export default function Buy({ market, onPick }) {
   const [err, setErr] = useState(null);
   const [n, setN] = useState(0);
   const [tick, setTick] = useState(Date.now());
+  const [forcing, setForcing] = useState(false);
 
   useEffect(() => { setD(null); }, [market]);
 
@@ -218,10 +322,17 @@ export default function Buy({ market, onPick }) {
     if (d?.valid_until && tick > Date.parse(d.valid_until) + 3000) setN((x) => x + 1);
   }, [tick]);
 
+  // Breaking news: re-run the research now instead of waiting for the next checkpoint.
+  const refreshNow = () => {
+    setForcing(true);
+    api.buy(market, true).then(setD).catch((e) => setErr(e.message)).finally(() => setForcing(false));
+  };
+
   if (err && !d) return (<div className="card err"><AlertTriangle /> {err}<button className="ghost" onClick={() => setN(n + 1)}>Retry</button></div>);
   if (!d) return (<div className="stack"><Loading /></div>);
 
   const source = d.from_browser ? "Loaded instantly from your device, no new research was run."
+    : d.force_denied ? "A re-research already ran in the last 15 minutes, so the saved result is shown."
     : d.cached ? "Reused from the server's saved research."
     : "Fresh research just ran.";
 
@@ -229,9 +340,11 @@ export default function Buy({ market, onPick }) {
     <div className="stack fade">
       <section className="hero">
         <span className="pill"><Rocket size={13} style={{ verticalAlign: -2 }} /> Buy Stocks · {market === "IN" ? "India NSE" : "US market"}</span>
-        <h1>Buy these. <span className="grad">Here is exactly why.</span></h1>
-        <p>Every pick shows how high it can go, how low it can fall, and the news and history behind it.</p>
+        <h1>Buy these. <span className="grad">Here is exactly why and when.</span></h1>
+        <p>How high, how low, how many days, which dates, and what news or world events can change the picture.</p>
       </section>
+
+      <Pulse market={market} researchAt={d.generated_at} onRefresh={refreshNow} refreshing={forcing} />
 
       <div className="bx-banner">
         <div className="bx-bhead">
@@ -245,9 +358,23 @@ export default function Buy({ market, onPick }) {
           <span className="muted">{source}</span>
         </div>
         <p className="bx-ctx">{d.market_context}</p>
+        {d.macro_watch?.length > 0 && (
+          <div className="bx-mw">
+            {d.macro_watch.map((w, k) => (
+              <div key={k}>
+                <b><Flame size={13} style={{ verticalAlign: -2 }} /> If: {w.trigger}</b>
+                <p>{w.effect_on_market}</p>
+                <div className="ch">
+                  {w.winners?.map((s) => <span key={s} className="u">▲ {s.replace(".NS", "")}</span>)}
+                  {w.losers?.map((s) => <span key={s} className="d">▼ {s.replace(".NS", "")}</span>)}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
         {!d.grounded && <p className="warn">Live news research failed ({d.error}). Showing picks from price history only. It will retry automatically in a few minutes.</p>}
         {d.queries?.length > 0 && <div className="bx-q"><SearchIcon size={13} /> Searched: {d.queries.map((q, k) => <span key={k}>{q}</span>)}</div>}
-        <p className="muted bx-rule">Research refreshes 30 minutes after the market opens, then every hour until the close. In between, this page reuses the saved result.</p>
+        <p className="muted bx-rule">Research refreshes 30 minutes after the market opens, then every hour until the close, and early if market-moving news breaks.</p>
       </div>
 
       {d.picks.map((p, i) => <Pick key={p.symbol} p0={p} i={i} onPick={onPick} />)}
@@ -266,7 +393,7 @@ export default function Buy({ market, onPick }) {
         </div>
       )}
 
-      <div className="card bp-note"><AlertTriangle size={16} /> These are AI research opinions, not guarantees. No stock is certain to rise, and the worst case can be worse than shown. Stop-loss is a rule-of-thumb level from the price and expected move. Never invest money you cannot afford to lose.</div>
+      <div className="card bp-note"><AlertTriangle size={16} /> These are AI research opinions, not guarantees. Dates and timings are estimates: markets can move faster, slower or the other way when news changes. The worst case can be worse than shown. Never invest money you cannot afford to lose.</div>
     </div>
   );
 }

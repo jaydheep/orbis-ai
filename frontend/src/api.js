@@ -24,15 +24,18 @@ export const api = {
     return data;
   },
   // Buy research is reused until the server says the next checkpoint is due (open+30min, then hourly, then close).
-  // The key carries a version (v2) so a new response shape is never mixed with old saved data.
-  buy: async (market) => {
-    const key = `so:buy:v2:${market}`;
-    const c = read(key);
-    if (c && c.valid_until && Date.parse(c.valid_until) > Date.now()) return { ...c, from_browser: true };
-    const data = await get(`/api/buy?market=${market}`);
+  // force=true re-runs early after breaking news. The key carries a version so a new response shape never mixes with old data.
+  buy: async (market, force = false) => {
+    const key = `so:buy:v3:${market}`;
+    if (!force) {
+      const c = read(key);
+      if (c && c.valid_until && Date.parse(c.valid_until) > Date.now()) return { ...c, from_browser: true };
+    }
+    const data = await get(`/api/research?market=${market}${force ? "&force=1" : ""}`);
     if (data.valid_until) write(key, data);
     return data;
   },
+  pulse: (market) => get(`/api/pulse?market=${market}`),
   live: (market) => get(`/api/live?market=${market}`),
   analyze: (symbol) => get(`/api/analyze/${encodeURIComponent(symbol)}`),
   daily: (symbol, days) => get(`/api/daily/${encodeURIComponent(symbol)}?days=${days}`),

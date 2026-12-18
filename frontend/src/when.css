@@ -1,0 +1,36 @@
+.bx-when{display:flex;flex-direction:column;gap:16px;padding:20px;border-radius:22px;border:1px solid rgba(0,212,255,.3);background:linear-gradient(160deg,rgba(0,212,255,.1),rgba(255,255,255,.02))}
+.bx-when h3{display:flex;gap:8px;align-items:center;font-size:15px;color:var(--txt);margin:0}
+.bx-w3{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.bx-w3>div{padding:14px;border-radius:14px;background:rgba(255,255,255,.055);display:flex;flex-direction:column;gap:5px;min-width:0}
+.bx-w3 span{font-size:11.5px;color:var(--mut);text-transform:uppercase;letter-spacing:.06em}.bx-w3 b{font-size:20px}.bx-w3 small{font-size:12.5px;line-height:1.45;color:#c3c7e6}
+.bx-w3 .up b{color:var(--up)}.bx-w3 .dn b{color:var(--down)}
+.bx-months{display:grid;grid-template-columns:repeat(12,1fr);gap:5px}
+.bx-mo{display:flex;flex-direction:column;align-items:center;gap:2px;padding:8px 2px;border-radius:10px;font-size:11px;color:#fff;position:relative}
+.bx-mo b{font-size:11.5px;font-family:'JetBrains Mono',monospace}
+.bx-mo.now{outline:2px solid #fff;outline-offset:1px}
+.bx-msum{font-size:13.5px;line-height:1.5;color:#c3c7e6}.bx-msum b{color:#fff}
+.bx-tl{display:flex;flex-direction:column;gap:0;position:relative;padding-left:6px}
+.bx-ph{display:grid;grid-template-columns:22px 1fr;gap:12px;position:relative;padding-bottom:14px}
+.bx-ph:before{content:'';position:absolute;left:10px;top:22px;bottom:0;width:2px;background:rgba(255,255,255,.12)}.bx-ph:last-child:before{display:none}
+.bx-dot{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;z-index:1}
+.bx-ph.up .bx-dot{background:rgba(45,255,176,.25);color:var(--up)}.bx-ph.down .bx-dot{background:rgba(255,77,122,.25);color:var(--down)}.bx-ph.sideways .bx-dot{background:rgba(255,200,87,.25);color:var(--warn)}
+.bx-ph>div:last-child{display:flex;flex-direction:column;gap:3px}
+.bx-ph .when{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-weight:700}.bx-ph .when em{font-style:normal;font-family:'JetBrains Mono',monospace;font-size:13px}
+.bx-ph.up .when em{color:var(--up)}.bx-ph.down .when em{color:var(--down)}.bx-ph.sideways .when em{color:var(--warn)}
+.bx-ph p{font-size:13.5px;line-height:1.5;color:#b9bedd}
+.bx-kd{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:8px}
+.bx-kd>div{display:flex;gap:10px;align-items:flex-start;padding:11px 13px;border-radius:12px;background:rgba(255,255,255,.045);font-size:13.5px;line-height:1.4}
+.bx-kd .d{font-family:'JetBrains Mono',monospace;font-weight:700;white-space:nowrap}
+.bx-kd .up{color:var(--up)}.bx-kd .down{color:var(--down)}.bx-kd .neutral{color:var(--warn)}
+.bx-ms{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr));gap:8px}
+.bx-ms>div{padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.035);display:flex;flex-direction:column;gap:6px}
+.bx-ms .t{display:flex;justify-content:space-between;gap:8px;align-items:center;font-weight:700;font-size:14px}
+.bx-ms .pill2{padding:3px 10px;border-radius:99px;font-size:11px;font-weight:800;text-transform:uppercase}
+.bx-ms .pill2.up{background:rgba(45,255,176,.15);color:var(--up)}.bx-ms .pill2.down{background:rgba(255,77,122,.15);color:var(--down)}.bx-ms .pill2.neutral{background:rgba(255,200,87,.15);color:var(--warn)}
+.bx-ms p{font-size:13px;line-height:1.45;color:#b9bedd}
+.bx-mw{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:10px;margin-top:14px}
+.bx-mw>div{padding:13px 15px;border-radius:14px;background:rgba(255,255,255,.07);display:flex;flex-direction:column;gap:7px}
+.bx-mw b{font-size:14.5px}.bx-mw p{font-size:13px;line-height:1.45;color:#d6d9f7}
+.bx-mw .ch{display:flex;gap:6px;flex-wrap:wrap}.bx-mw .ch span{padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700;font-family:'JetBrains Mono',monospace}
+.bx-mw .ch .u{background:rgba(45,255,176,.15);color:var(--up)}.bx-mw .ch .d{background:rgba(255,77,122,.15);color:var(--down)}
+@media(max-width:760px){.bx-when{padding:14px}.bx-w3{grid-template-columns:1fr}.bx-months{grid-template-columns:repeat(6,1fr)}}
