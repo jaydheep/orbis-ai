@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   AlertTriangle, BarChart3, Ban, Globe, Layers, LineChart, Newspaper, RefreshCw, Rocket, ShieldCheck,
-  Sparkles, Tag, Target, ExternalLink, Zap, Search as SearchIcon, ArrowUpRight, ShieldAlert, Clock,
+  Sparkles, Tag, Target, ExternalLink, Zap, Search as SearchIcon, ArrowUpRight, ShieldAlert, Clock, TrendingUp, TrendingDown, History,
 } from "lucide-react";
 import { api } from "../api.js";
 import { money, pct } from "../util.js";
@@ -19,15 +19,19 @@ const STEPS = [
   "Ranking the best stocks to buy",
 ];
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString([], { weekday: "short", hour: "2-digit", minute: "2-digit" }) : "-");
+const signed = (c, v) => `${v >= 0 ? "+" : "−"}${money(c, Math.abs(v))}`;
 
 function plan(p) {
   const price = p.price;
   const m = p.expected_move_pct ?? 8;
   const hot = (p.rsi14 ?? 50) > 70;
   const stopPct = Math.max(4, Math.min(12, Math.abs(m) * 0.5));
+  const bull = Math.max(p.bull_case_pct ?? m * 1.6, m);
+  const bear = -Math.abs(p.bear_case_pct ?? stopPct * 1.3);
   return {
-    ...p, m, hot, stopPct,
-    target: price * (1 + m / 100), stop: price * (1 - stopPct / 100),
+    ...p, m, hot, stopPct, bull, bear,
+    target: price * (1 + m / 100), bullP: price * (1 + bull / 100), bearP: price * (1 + bear / 100),
+    stop: price * (1 - stopPct / 100),
     lo: hot ? price * 0.94 : price * 0.985, hi: hot ? price * 0.975 : price * 1.01, rr: m / stopPct,
   };
 }
@@ -63,6 +67,61 @@ function Loading() {
   );
 }
 
+function Outlook({ p }) {
+  const c = p.currency;
+  const range = p.bullP - p.bearP || 1;
+  const at = (v) => `${Math.max(0, Math.min(100, ((v - p.bearP) / range) * 100))}%`;
+  const h = p.hist;
+  return (
+    <section className="bx-out">
+      <div className="bx-out-head">
+        <h3><Target size={16} /> Price outlook for the next {p.horizon || "3-6 months"}</h3>
+        <span className="bx-basis"><Newspaper size={12} /> News <i>+</i> <History size={12} /> Full history</span>
+      </div>
+
+      <div className="bx-out-grid">
+        <div className="bx-o up">
+          <span className="lbl"><TrendingUp size={15} /> Can rise to</span>
+          <b className="mono">{money(c, p.target)}</b>
+          <em className="mono">{pct(p.m / 100)} · {signed(c, p.target - p.price)} per share</em>
+          <small>AI expected price</small>
+        </div>
+        <div className="bx-o now">
+          <span className="lbl">Price now</span>
+          <b className="mono">{money(c, p.price)}</b>
+          <Spark d={p.spark} />
+          <small>last 60 sessions</small>
+        </div>
+        <div className="bx-o down">
+          <span className="lbl"><TrendingDown size={15} /> Can fall to</span>
+          <b className="mono">{money(c, p.bearP)}</b>
+          <em className="mono">{pct(p.bear / 100)} · {signed(c, p.bearP - p.price)} per share</em>
+          <small>if the risks play out</small>
+        </div>
+      </div>
+
+      <div className="bx-ladder" aria-hidden="true">
+        <div className="bx-track" />
+        <i className="mk bear" style={{ left: at(p.bearP) }} />
+        <i className="mk now" style={{ left: at(p.price) }} />
+        <i className="mk base" style={{ left: at(p.target) }} />
+        <i className="mk bull" style={{ left: at(p.bullP) }} />
+      </div>
+
+      <div className="bx-scen">
+        <div className="bull"><span>Best case</span><b className="mono">{money(c, p.bullP)}</b><small className="up">{pct(p.bull / 100)}</small></div>
+        <div className="base"><span>Expected</span><b className="mono">{money(c, p.target)}</b><small className="up">{pct(p.m / 100)}</small></div>
+        <div className="bear"><span>Worst case</span><b className="mono">{money(c, p.bearP)}</b><small className="down">{pct(p.bear / 100)}</small></div>
+      </div>
+
+      {p.scenario_note && <p className="bx-snote">{p.scenario_note}</p>}
+      {h && (
+        <p className="bx-hist"><History size={14} /> <span>Since {h.since}, this stock ended higher in <b>{Math.round(h.win_rate * 100)}%</b> of 6-month periods. A typical 6-month move was <b className="mono">{pct(h.p10, 0)}</b> to <b className="mono">{pct(h.p90, 0)}</b> (middle <b className="mono">{pct(h.p50, 0)}</b>).</span></p>
+      )}
+    </section>
+  );
+}
+
 function Pick({ p0, i, onPick }) {
   const p = plan(p0);
   const reasons = p.reasons || [];
@@ -77,21 +136,19 @@ function Pick({ p0, i, onPick }) {
             <p className="bx-thesis">{p.thesis}</p>
           </div>
           <div className="bx-right">
-            <div className="bx-move mono">{p.m > 0 ? "+" : ""}{p.m}%<small>expected upside</small></div>
             <div className="bx-conv" style={{ background: `conic-gradient(var(--up) ${(p.conviction || 0) * 3.6}deg, rgba(255,255,255,.1) 0)` }}><span>{p.conviction ?? "-"}<small>conviction</small></span></div>
           </div>
         </div>
 
-        <div className="bx-mid">
-          <div className="bx-chart"><Spark d={p.spark} /><span className="mono">{money(p.currency, p.price)}</span><small className="muted">last 60 sessions</small></div>
-          <div className="bx-tiles">
-            <div><span>{p.hot ? "Wait for dip to" : "Buy zone"}</span><b className="mono">{money(p.currency, p.lo)} - {money(p.currency, p.hi)}</b></div>
-            <div><span><Target size={12} /> Target</span><b className="mono up">{money(p.currency, p.target)}</b></div>
-            <div><span><ShieldCheck size={12} /> Stop-loss</span><b className="mono down">{money(p.currency, p.stop)}</b></div>
-            <div><span>Reward : Risk</span><b className="mono">{p.rr.toFixed(1)} : 1</b></div>
-            <div><span>1 year</span><b className={`mono ${p.ret_1y >= 0 ? "up" : "down"}`}>{pct(p.ret_1y)}</b></div>
-            <div><span>RSI (14)</span><b className="mono">{p.rsi14}</b></div>
-          </div>
+        <Outlook p={p} />
+
+        <div className="bx-tiles bx-tiles6">
+          <div><span>{p.hot ? "Wait for dip to" : "Buy zone"}</span><b className="mono">{money(p.currency, p.lo)} - {money(p.currency, p.hi)}</b></div>
+          <div><span><ShieldCheck size={12} /> Stop-loss (exit)</span><b className="mono down">{money(p.currency, p.stop)}</b></div>
+          <div><span>Reward : Risk</span><b className="mono">{p.rr.toFixed(1)} : 1</b></div>
+          <div><span>1 year</span><b className={`mono ${p.ret_1y >= 0 ? "up" : "down"}`}>{pct(p.ret_1y)}</b></div>
+          <div><span>RSI (14)</span><b className="mono">{p.rsi14}</b></div>
+          <div><span>All-time CAGR</span><b className={`mono ${p.cagr >= 0 ? "up" : "down"}`}>{pct(p.cagr)}</b></div>
         </div>
 
         <div>
@@ -173,7 +230,7 @@ export default function Buy({ market, onPick }) {
       <section className="hero">
         <span className="pill"><Rocket size={13} style={{ verticalAlign: -2 }} /> Buy Stocks · {market === "IN" ? "India NSE" : "US market"}</span>
         <h1>Buy these. <span className="grad">Here is exactly why.</span></h1>
-        <p>Every pick comes with its news, results, sector and technical reasons, plus buy zone, target and stop-loss.</p>
+        <p>Every pick shows how high it can go, how low it can fall, and the news and history behind it.</p>
       </section>
 
       <div className="bx-banner">
@@ -209,7 +266,7 @@ export default function Buy({ market, onPick }) {
         </div>
       )}
 
-      <div className="card bp-note"><AlertTriangle size={16} /> These are AI research opinions, not guarantees. No stock is certain to rise. Target and stop-loss are rule-of-thumb levels from the price and expected move. Never invest money you cannot afford to lose.</div>
+      <div className="card bp-note"><AlertTriangle size={16} /> These are AI research opinions, not guarantees. No stock is certain to rise, and the worst case can be worse than shown. Stop-loss is a rule-of-thumb level from the price and expected move. Never invest money you cannot afford to lose.</div>
     </div>
   );
 }

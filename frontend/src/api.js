@@ -24,8 +24,9 @@ export const api = {
     return data;
   },
   // Buy research is reused until the server says the next checkpoint is due (open+30min, then hourly, then close).
+  // The key carries a version (v2) so a new response shape is never mixed with old saved data.
   buy: async (market) => {
-    const key = `so:buy:${market}`;
+    const key = `so:buy:v2:${market}`;
     const c = read(key);
     if (c && c.valid_until && Date.parse(c.valid_until) > Date.now()) return { ...c, from_browser: true };
     const data = await get(`/api/buy?market=${market}`);
