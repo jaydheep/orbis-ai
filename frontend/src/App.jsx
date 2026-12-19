@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
-  Sparkles, Search, Radar as RadarIcon, Crown, Rocket, Radio, BookOpen, Gem, Cpu, Bitcoin, Landmark, Globe, LayoutGrid, Menu, Compass,
+  Sparkles, Search, Radar as RadarIcon, Crown, Rocket, Radio, BookOpen, Gem, Cpu, Bitcoin, Landmark, Globe, LayoutGrid, Menu, Compass, Languages, Settings as SettingsIcon,
 } from "lucide-react";
 import Scanner from "./components/Scanner.jsx";
 import Picks from "./components/Picks.jsx";
@@ -10,7 +10,9 @@ import Guide from "./components/Guide.jsx";
 import Metals from "./components/Metals.jsx";
 import Hub from "./components/Hub.jsx";
 import Radar from "./components/Radar.jsx";
+import Settings, { TranslateToast } from "./components/Settings.jsx";
 import Deepdive from "./components/Deepdive.jsx";
+import { getLang, initTranslator, subscribe } from "./i18n.js";
 
 // id, icon, full label, short label (phone dock), description (More menu)
 const TABS = [
@@ -26,16 +28,22 @@ const TABS = [
   ["guide", BookOpen, "Order Guide", "Guide", "Delivery, Intraday, MTF explained"],
   ["picks", Crown, "Quick Picks", "Picks", "Fast buy list with allocation"],
   ["scan", RadarIcon, "Scanner", "Scan", "Up, down and trending stocks"],
+  ["settings", SettingsIcon, "Settings", "Settings", "Language (all languages) and preferences"],
 ];
 const PRIMARY = ["buy", "radar", "live", "metals"];
 const HUBS = ["ai", "crypto", "economy", "world", "sectors"];
+const saved = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 
 export default function App() {
-  const [market, setMarket] = useState("IN");
+  const [market, setMarketState] = useState(() => saved("so:market", "IN"));
   const [tab, setTab] = useState("buy");
   const [symbol, setSymbol] = useState(null);
   const [q, setQ] = useState("");
   const [more, setMore] = useState(false);
+  const [lang, setLang] = useState(getLang());
+
+  useEffect(() => { initTranslator(); return subscribe((s) => setLang(s.lang)); }, []);
+  const setMarket = (m) => { setMarketState(m); try { localStorage.setItem("so:market", m); } catch { /* ignore */ } };
 
   const submit = (e) => {
     e.preventDefault();
@@ -47,6 +55,7 @@ export default function App() {
   };
   const go = (t) => { setTab(t); setSymbol(null); setMore(false); window.scrollTo({ top: 0, behavior: "smooth" }); };
   const inMore = !PRIMARY.includes(tab);
+  const langLabel = lang === "tanglish" ? "Tanglish" : lang.split("-")[0].toUpperCase();
 
   return (
     <>
@@ -56,7 +65,7 @@ export default function App() {
       <div className="grid-bg" />
       <div className="shell">
         <header className="nav">
-          <button className="brand" onClick={() => setSymbol(null)}>
+          <button className="brand notranslate" translate="no" onClick={() => setSymbol(null)}>
             <span className="logo"><Sparkles size={18} /></span>
             Stock<b>Oracle</b> <em>AI</em>
           </button>
@@ -74,6 +83,9 @@ export default function App() {
               <Menu size={14} /><span className="lbl-full">{inMore && !more ? TABS.find((t) => t[0] === tab)[2] : "More"}</span><span className="lbl-short">More</span>
             </button>
           </nav>
+          <button className="icon-btn notranslate" translate="no" onClick={() => go("settings")} title="Language and settings" aria-label="Language and settings">
+            <Languages size={16} /><b>{langLabel}</b>
+          </button>
           <div className="seg market">
             {[["IN", "🇮🇳 India"], ["US", "🇺🇸 US"]].map(([k, label]) => (
               <button key={k} className={market === k ? "on" : ""} onClick={() => { setMarket(k); setSymbol(null); }}>
@@ -112,12 +124,14 @@ export default function App() {
           <Guide market={market} />
         ) : tab === "picks" ? (
           <Picks market={market} onPick={setSymbol} />
+        ) : tab === "settings" ? (
+          <Settings market={market} setMarket={setMarket} />
         ) : (
           <Scanner market={market} onPick={setSymbol} />
         )}
 
         <footer>
-          <div className="credit">
+          <div className="credit notranslate" translate="no">
             <span className="credit-logo"><Sparkles size={14} /></span>
             <span>Created by <a href="https://github.com/jaydheep" target="_blank" rel="noreferrer">Jaydheep R</a></span>
             <span className="credit-dot">·</span>
@@ -126,6 +140,7 @@ export default function App() {
           <p>Educational project powered by Gemini. Predictions are model opinions, not financial advice. Markets are unpredictable; invest responsibly.</p>
         </footer>
       </div>
+      <TranslateToast />
     </>
   );
 }
