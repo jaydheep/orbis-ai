@@ -11,8 +11,9 @@ import Metals from "./components/Metals.jsx";
 import Hub from "./components/Hub.jsx";
 import Radar from "./components/Radar.jsx";
 import Settings, { TranslateToast } from "./components/Settings.jsx";
+import Voice from "./components/Voice.jsx";
 import Deepdive from "./components/Deepdive.jsx";
-import { getLang, initTranslator, subscribe } from "./i18n.js";
+import { getLang, initTranslator, setLanguage, subscribe } from "./i18n.js";
 
 // id, icon, full label, short label (phone dock), description (More menu)
 const TABS = [
@@ -93,6 +94,13 @@ export default function App() {
   };
   const inMore = !PRIMARY.includes(tab);
   const langLabel = lang === "tanglish" ? "Tanglish" : lang.split("-")[0].toUpperCase();
+
+  // The voice assistant can open screens and stocks and switch the language.
+  const onVoiceAction = (a) => {
+    if (a.type === "tab") go(a.target);
+    else if (a.type === "stock") openSymbol(a.target);
+    else if (a.type === "language") setLanguage(a.code);
+  };
 
   return (
     <>
@@ -181,6 +189,7 @@ export default function App() {
         </footer>
       </div>
       <TranslateToast />
+      <Voice market={market} lang={lang} screen={symbol ? `stock ${symbol}` : tab} onAction={onVoiceAction} />
     </>
   );
 }
