@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Sparkles, Search, Radar as RadarIcon, Crown, Rocket, Radio, BookOpen, Gem, Cpu, Bitcoin, Landmark, Globe, LayoutGrid, Menu, Compass, Languages, Settings as SettingsIcon,
 } from "lucide-react";
@@ -42,18 +42,55 @@ export default function App() {
   const [more, setMore] = useState(false);
   const [lang, setLang] = useState(getLang());
 
-  useEffect(() => { initTranslator(); return subscribe((s) => setLang(s.lang)); }, []);
+  const savedY = useRef(0); // where the list was scrolled to when a stock was opened
+  const symRef = useRef(null);
+  const prevTab = useRef("buy");
+  symRef.current = symbol;
+
+  // Scroll without the page's smooth-scroll animation, after React has painted the new content.
+  const jump = (y) => requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top: y, left: 0, behavior: "instant" })));
+
+  // Opening a stock adds one history entry, so the phone's Back button returns to the list instead of leaving the site.
+  const openSymbol = (s) => {
+    if (!symRef.current) {
+      savedY.current = window.scrollY;
+      try { history.pushState({ so: 1 }, ""); } catch { /* ignore */ }
+    }
+    setSymbol(s);
+    jump(0);
+  };
+  const closeSymbol = () => { setSymbol(null); jump(savedY.current); };
+  const backFromSymbol = () => { if (history.state?.so) history.back(); else closeSymbol(); };
+  const dropSymbol = () => { // leave the stock view without restoring the old scroll (tab or market changed)
+    if (history.state?.so) { try { history.replaceState(null, ""); } catch { /* ignore */ } }
+    setSymbol(null);
+  };
+
+  useEffect(() => {
+    initTranslator();
+    const unsub = subscribe((s) => setLang(s.lang));
+    const onPop = () => { if (symRef.current) closeSymbol(); };
+    window.addEventListener("popstate", onPop);
+    return () => { unsub(); window.removeEventListener("popstate", onPop); };
+  }, []);
+
   const setMarket = (m) => { setMarketState(m); try { localStorage.setItem("so:market", m); } catch { /* ignore */ } };
 
   const submit = (e) => {
     e.preventDefault();
     const s = q.trim().toUpperCase();
     if (s) {
-      setSymbol(s);
+      openSymbol(s);
       setQ("");
     }
   };
-  const go = (t) => { setTab(t); setSymbol(null); setMore(false); window.scrollTo({ top: 0, behavior: "smooth" }); };
+  const go = (t) => {
+    if (t === "settings" && tab !== "settings") prevTab.current = tab;
+    dropSymbol();
+    setTab(t);
+    setMore(false);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
   const inMore = !PRIMARY.includes(tab);
   const langLabel = lang === "tanglish" ? "Tanglish" : lang.split("-")[0].toUpperCase();
 
@@ -65,7 +102,7 @@ export default function App() {
       <div className="grid-bg" />
       <div className="shell">
         <header className="nav">
-          <button className="brand notranslate" translate="no" onClick={() => setSymbol(null)}>
+          <button className="brand notranslate" translate="no" onClick={() => go(tab)}>
             <span className="logo"><Sparkles size={18} /></span>
             Stock<b>Oracle</b> <em>AI</em>
           </button>
@@ -88,7 +125,7 @@ export default function App() {
           </button>
           <div className="seg market">
             {[["IN", "🇮🇳 India"], ["US", "🇺🇸 US"]].map(([k, label]) => (
-              <button key={k} className={market === k ? "on" : ""} onClick={() => { setMarket(k); setSymbol(null); }}>
+              <button key={k} className={market === k ? "on" : ""} onClick={() => { setMarket(k); dropSymbol(); }}>
                 {label}
               </button>
             ))}
@@ -108,27 +145,30 @@ export default function App() {
           </>
         )}
 
-        {symbol ? (
-          <Deepdive symbol={symbol} onBack={() => setSymbol(null)} />
-        ) : tab === "buy" ? (
-          <Buy market={market} onPick={setSymbol} />
-        ) : tab === "radar" ? (
-          <Radar onPick={setSymbol} />
-        ) : tab === "live" ? (
-          <Live market={market} onPick={setSymbol} />
-        ) : tab === "metals" ? (
-          <Metals market={market} />
-        ) : HUBS.includes(tab) ? (
-          <Hub key={tab} topic={tab} onPick={setSymbol} />
-        ) : tab === "guide" ? (
-          <Guide market={market} />
-        ) : tab === "picks" ? (
-          <Picks market={market} onPick={setSymbol} />
-        ) : tab === "settings" ? (
-          <Settings market={market} setMarket={setMarket} />
-        ) : (
-          <Scanner market={market} onPick={setSymbol} />
-        )}
+        {symbol && <Deepdive symbol={symbol} onBack={backFromSymbol} />}
+
+        {/* The list screen is only hidden while a stock is open, never unmounted, so its data and scroll position survive. */}
+        <div hidden={!!symbol}>
+          {tab === "buy" ? (
+            <Buy market={market} onPick={openSymbol} />
+          ) : tab === "radar" ? (
+            <Radar onPick={openSymbol} />
+          ) : tab === "live" ? (
+            <Live market={market} onPick={openSymbol} />
+          ) : tab === "metals" ? (
+            <Metals market={market} />
+          ) : HUBS.includes(tab) ? (
+            <Hub key={tab} topic={tab} onPick={openSymbol} />
+          ) : tab === "guide" ? (
+            <Guide market={market} />
+          ) : tab === "picks" ? (
+            <Picks market={market} onPick={openSymbol} />
+          ) : tab === "settings" ? (
+            <Settings market={market} setMarket={setMarket} onClose={() => go(prevTab.current)} />
+          ) : (
+            <Scanner market={market} onPick={openSymbol} />
+          )}
+        </div>
 
         <footer>
           <div className="credit notranslate" translate="no">

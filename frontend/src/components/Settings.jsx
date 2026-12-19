@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { AlertTriangle, Check, Globe, Languages, Loader2, Search, Settings as SettingsIcon, Trash2 } from "lucide-react";
+import { AlertTriangle, Check, Globe, Languages, Loader2, Search, Settings as SettingsIcon, Trash2, X } from "lucide-react";
 import { LANGS, POPULAR, getLang, retry, setLanguage, subscribe } from "../i18n.js";
 import "../i18n.css";
 
@@ -15,10 +15,15 @@ export function TranslateToast() {
   );
 }
 
-export default function Settings({ market, setMarket }) {
+export default function Settings({ market, setMarket, onClose }) {
   const [lang, setLang] = useState(getLang());
   const [q, setQ] = useState("");
   useEffect(() => subscribe((s) => setLang(s.lang)), []);
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
 
   const pick = (code) => { setLanguage(code); setLang(code); };
   const cur = LANGS.find((l) => l[0] === lang);
@@ -35,7 +40,8 @@ export default function Settings({ market, setMarket }) {
 
   return (
     <div className="stack fade">
-      <section className="hero">
+      <section className="hero se-head">
+        <button className="se-x" onClick={onClose} aria-label="Close settings" title="Close"><X size={20} /></button>
         <span className="pill"><SettingsIcon size={13} style={{ verticalAlign: -2 }} /> Settings</span>
         <h1>Make it <span className="grad">yours.</span></h1>
         <p>Choose your language and the whole site changes, every screen, every message.</p>
@@ -59,7 +65,7 @@ export default function Settings({ market, setMarket }) {
         <div className="se-grid notranslate" translate="no">{popular.map((l) => <Btn key={l[0]} l={l} />)}</div>
 
         <h4 className="se-h">All languages ({LANGS.length - 2})</h4>
-        <label className="se-find"><Search size={15} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a language" /></label>
+        <label className="se-find"><Search size={15} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search a language" />{q && <button type="button" className="se-clear" onClick={() => setQ("")} aria-label="Clear search"><X size={15} /></button>}</label>
         <div className="se-grid notranslate" translate="no">{list.map((l) => <Btn key={l[0]} l={l} />)}</div>
         {list.length === 0 && <p className="muted">No language found.</p>}
       </div>
@@ -84,6 +90,8 @@ export default function Settings({ market, setMarket }) {
           <button className="ghost" onClick={() => { Object.keys(localStorage).filter((k) => k.startsWith("so:") && k !== "so:lang" && k !== "so:market").forEach((k) => localStorage.removeItem(k)); location.reload(); }}><Trash2 size={14} /> Clear</button>
         </div>
       </div>
+
+      <button className="se-float" onClick={onClose}><X size={18} /> Close</button>
     </div>
   );
 }

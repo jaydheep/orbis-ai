@@ -14,12 +14,18 @@
 .se-h{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.08em;margin:18px 0 10px}
 .se-hint{font-size:12.5px;margin-top:8px}
 .se-find{display:flex;align-items:center;gap:8px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:rgba(255,255,255,.05);color:var(--mut);margin-bottom:12px}
-.se-find input{flex:1;background:none;border:0;outline:0;color:var(--txt);padding:11px 0;font:inherit;font-size:15px}
+.se-find input{flex:1;background:none;border:0;outline:0;color:var(--txt);padding:11px 0;font:inherit;font-size:15px;min-width:0}
+.se-clear{display:grid;place-items:center;width:28px;height:28px;border-radius:50%;border:0;background:rgba(255,255,255,.1);color:var(--txt);flex:none}
 .se-info li{font-size:14px;line-height:1.55;color:#c3c7e6;padding-left:16px;position:relative;margin-bottom:8px}.se-info li:before{content:'•';position:absolute;left:0;color:var(--b)}
 .se-row{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.06);font-size:14.5px}.se-row:last-child{border:0}
-[dir=rtl] .se-lang{text-align:right}[dir=rtl] .se-ck{right:auto;left:11px}
+.se-head{position:relative}
+.se-x{position:absolute;top:0;right:0;display:grid;place-items:center;width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:rgba(255,255,255,.07);color:var(--txt);transition:.2s}
+.se-x:hover{background:rgba(255,77,122,.2);border-color:var(--down);transform:rotate(90deg)}
+.se-float{position:fixed;z-index:95;right:max(18px,env(safe-area-inset-right));bottom:24px;display:inline-flex;gap:8px;align-items:center;padding:12px 20px;border-radius:99px;border:0;font-weight:700;color:#fff;background:linear-gradient(135deg,var(--a),#5a8bff);box-shadow:0 10px 36px rgba(124,92,255,.55)}
+[dir=rtl] .se-lang{text-align:right}[dir=rtl] .se-ck{right:auto;left:11px}[dir=rtl] .se-x{right:auto;left:0}
 @media(max-width:760px){
   .nav .icon-btn{order:2;margin-left:auto;height:36px;padding:0 10px}
   .nav .seg.market{margin-left:8px}
   .tr-toast{bottom:calc(98px + env(safe-area-inset-bottom))}
+  .se-float{bottom:calc(92px + env(safe-area-inset-bottom))}
 }
