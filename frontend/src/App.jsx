@@ -1,6 +1,6 @@
 import { useState } from "react";
 import {
-  Sparkles, Search, Radar, Crown, Rocket, Radio, BookOpen, Gem, Cpu, Bitcoin, Landmark, Globe, LayoutGrid, Menu,
+  Sparkles, Search, Radar as RadarIcon, Crown, Rocket, Radio, BookOpen, Gem, Cpu, Bitcoin, Landmark, Globe, LayoutGrid, Menu, Compass,
 } from "lucide-react";
 import Scanner from "./components/Scanner.jsx";
 import Picks from "./components/Picks.jsx";
@@ -9,11 +9,13 @@ import Live from "./components/Live.jsx";
 import Guide from "./components/Guide.jsx";
 import Metals from "./components/Metals.jsx";
 import Hub from "./components/Hub.jsx";
+import Radar from "./components/Radar.jsx";
 import Deepdive from "./components/Deepdive.jsx";
 
 // id, icon, full label, short label (phone dock), description (More menu)
 const TABS = [
   ["buy", Rocket, "Buy Stocks", "Buy", "AI picks with reasons and timing"],
+  ["radar", Compass, "Invest Now", "Invest", "Fastest opportunities vs risk"],
   ["live", Radio, "Live Updates", "Live", "30 min after open, then hourly"],
   ["metals", Gem, "Gold & Silver", "Gold", "Live metal rates and history"],
   ["ai", Cpu, "Tech & AI", "AI", "Latest AI news and AI stocks"],
@@ -23,9 +25,9 @@ const TABS = [
   ["sectors", LayoutGrid, "Sectors", "Sectors", "Which sectors lead or lag"],
   ["guide", BookOpen, "Order Guide", "Guide", "Delivery, Intraday, MTF explained"],
   ["picks", Crown, "Quick Picks", "Picks", "Fast buy list with allocation"],
-  ["scan", Radar, "Scanner", "Scan", "Up, down and trending stocks"],
+  ["scan", RadarIcon, "Scanner", "Scan", "Up, down and trending stocks"],
 ];
-const PRIMARY = ["buy", "live", "metals", "ai"];
+const PRIMARY = ["buy", "radar", "live", "metals"];
 const HUBS = ["ai", "crypto", "economy", "world", "sectors"];
 
 export default function App() {
@@ -98,6 +100,8 @@ export default function App() {
           <Deepdive symbol={symbol} onBack={() => setSymbol(null)} />
         ) : tab === "buy" ? (
           <Buy market={market} onPick={setSymbol} />
+        ) : tab === "radar" ? (
+          <Radar onPick={setSymbol} />
         ) : tab === "live" ? (
           <Live market={market} onPick={setSymbol} />
         ) : tab === "metals" ? (

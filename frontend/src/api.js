@@ -35,6 +35,14 @@ export const api = {
     if (data.valid_until) write(key, data);
     return data;
   },
+  // The opportunity radar is heavy (50+ assets), so the browser keeps it for 10 minutes.
+  radar: async () => {
+    const c = read("so:radar:v1");
+    if (c && Date.now() - c.t < 10 * 60 * 1000) return c.data;
+    const data = await get("/api/radar");
+    write("so:radar:v1", { t: Date.now(), data });
+    return data;
+  },
   pulse: (market) => get(`/api/pulse?market=${market}`),
   hub: (topic) => get(`/api/hub/${topic}`),
   metals: () => get("/api/metals"),
