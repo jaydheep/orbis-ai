@@ -1,7 +1,16 @@
 const BASE = import.meta.env.VITE_API_URL || "";
 
+// An anonymous random id (no personal data) so the owner's analytics can count unique visitors.
+function cid() {
+  try {
+    let v = localStorage.getItem("so:cid");
+    if (!v) { v = (crypto.randomUUID && crypto.randomUUID()) || Math.random().toString(36).slice(2) + Date.now().toString(36); localStorage.setItem("so:cid", v); }
+    return v;
+  } catch { return ""; }
+}
+
 async function get(path) {
-  const r = await fetch(BASE + path);
+  const r = await fetch(BASE + path, { headers: { "X-Client-Id": cid() } });
   if (!r.ok) {
     const body = await r.json().catch(() => ({}));
     throw new Error(body.detail || r.statusText);
@@ -14,6 +23,8 @@ const read = (k) => { try { return JSON.parse(localStorage.getItem(k)); } catch 
 const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* storage full or blocked */ } };
 
 export const api = {
+  // Owner's announcement banner and feature switches.
+  config: () => get("/api/config"),
   // Scanner data is reused for 20 minutes.
   scan: async (market) => {
     const key = `so:scan:${market}`;

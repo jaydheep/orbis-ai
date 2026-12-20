@@ -8,9 +8,10 @@ from datetime import datetime, timezone
 
 import yfinance as yf
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, Response
+from fastapi import FastAPI, HTTPException, Request, Response
 from fastapi.middleware.cors import CORSMiddleware
 
+from . import admin as admin_mod
 from . import buy as buy_mod
 from . import gemini
 from .indicators import forecast, history_points, score, summarize
@@ -19,10 +20,27 @@ from .universe import UNIVERSE, currency_for, name_for
 
 load_dotenv()
 
-app = FastAPI(title="StockOracle AI")
+app = FastAPI(title="Orbis API")
 origins = [o.strip() for o in os.getenv("ALLOWED_ORIGINS", "*").split(",")]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["*"], allow_headers=["*"])
 app.include_router(live_router)
+
+
+@app.middleware("http")
+async def _tracker(request: Request, call_next):
+    """Owner analytics: counts requests, errors, latency, visitors and Gemini calls per API path."""
+    t0 = time.time()
+    tok = admin_mod.CURRENT.set(request.url.path)
+    try:
+        resp = await call_next(request)
+    except Exception as e:  # noqa: BLE001
+        admin_mod.track(request, 500, (time.time() - t0) * 1000, repr(e))
+        raise
+    finally:
+        admin_mod.CURRENT.reset(tok)
+    admin_mod.track(request, resp.status_code, (time.time() - t0) * 1000)
+    return resp
+
 
 _hist_cache: dict = {}
 _scan_cache: dict = {}

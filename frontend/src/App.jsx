@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Sparkles, Search, Radar as RadarIcon, Crown, Rocket, Radio, BookOpen, Gem, Cpu, Bitcoin, Landmark, Globe, LayoutGrid, Menu, Compass, Languages, Settings as SettingsIcon,
+  Sparkles, Search, Radar as RadarIcon, Crown, Rocket, Radio, BookOpen, Gem, Cpu, Bitcoin, Landmark, Globe, LayoutGrid, Menu, Compass, Languages, Settings as SettingsIcon, ShieldCheck, X,
 } from "lucide-react";
 import Scanner from "./components/Scanner.jsx";
 import Picks from "./components/Picks.jsx";
@@ -10,9 +10,11 @@ import Guide from "./components/Guide.jsx";
 import Metals from "./components/Metals.jsx";
 import Hub from "./components/Hub.jsx";
 import Radar from "./components/Radar.jsx";
+import Admin from "./components/Admin.jsx";
 import Settings, { TranslateToast } from "./components/Settings.jsx";
 import Voice from "./components/Voice.jsx";
 import Deepdive from "./components/Deepdive.jsx";
+import { api } from "./api.js";
 import { getLang, initTranslator, setLanguage, subscribe } from "./i18n.js";
 
 // id, icon, full label, short label (phone dock), description (More menu)
@@ -30,23 +32,32 @@ const TABS = [
   ["picks", Crown, "Quick Picks", "Picks", "Fast buy list with allocation"],
   ["scan", RadarIcon, "Scanner", "Scan", "Up, down and trending stocks"],
   ["settings", SettingsIcon, "Settings", "Settings", "Language, voice and preferences"],
+  ["admin", ShieldCheck, "Admin", "Admin", "Owner console"],
 ];
 const PRIMARY = ["buy", "radar", "live", "metals"];
 const HUBS = ["ai", "crypto", "economy", "world", "sectors"];
 const saved = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
+// The Admin entry only appears for the owner: open the site once with #admin at the end of the address.
+const isAdmin = () => window.location.hash === "#admin" || saved("so:isAdmin", "") === "1";
 
 export default function App() {
   const [market, setMarketState] = useState(() => saved("so:market", "IN"));
-  const [tab, setTab] = useState("buy");
+  const [tab, setTab] = useState(() => (window.location.hash === "#admin" ? "admin" : "buy"));
   const [symbol, setSymbol] = useState(null);
   const [q, setQ] = useState("");
   const [more, setMore] = useState(false);
   const [lang, setLang] = useState(getLang());
+  const [cfg, setCfg] = useState({ announcement: { active: false }, flags: { voice: true, hidden_tabs: [] } });
+  const [annOff, setAnnOff] = useState(() => sessionStorage.getItem("so:annOff") || "");
 
   const savedY = useRef(0); // where the list was scrolled to when a stock was opened
   const symRef = useRef(null);
   const prevTab = useRef("buy");
   symRef.current = symbol;
+
+  const hidden = new Set(cfg.flags?.hidden_tabs || []);
+  const admin = isAdmin();
+  const tabs = TABS.filter((t) => !hidden.has(t[0]) && (t[0] !== "admin" || admin));
 
   // Scroll without the page's smooth-scroll animation, after React has painted the new content.
   const jump = (y) => requestAnimationFrame(() => requestAnimationFrame(() => window.scrollTo({ top: y, left: 0, behavior: "instant" })));
@@ -72,8 +83,13 @@ export default function App() {
     const unsub = subscribe((s) => setLang(s.lang));
     const onPop = () => { if (symRef.current) closeSymbol(); };
     window.addEventListener("popstate", onPop);
-    return () => { unsub(); window.removeEventListener("popstate", onPop); };
+    let on = true;
+    const load = () => api.config().then((c) => on && setCfg(c)).catch(() => {});
+    load();
+    const t = setInterval(load, 120000); // owner announcements and switches, checked every 2 minutes
+    return () => { on = false; clearInterval(t); unsub(); window.removeEventListener("popstate", onPop); };
   }, []);
+  useEffect(() => { if (hidden.has(tab)) setTab("buy"); }, [cfg]);
 
   const setMarket = (m) => { setMarketState(m); try { localStorage.setItem("so:market", m); } catch { /* ignore */ } };
 
@@ -102,6 +118,9 @@ export default function App() {
     else if (a.type === "language") setLanguage(a.code);
   };
 
+  const ann = cfg.announcement;
+  const showAnn = ann?.active && ann.text && annOff !== ann.text;
+
   return (
     <>
       <div className="aurora">
@@ -109,6 +128,12 @@ export default function App() {
       </div>
       <div className="grid-bg" />
       <div className="shell">
+        {showAnn && (
+          <div className={`ann ${ann.level}`} role="status">
+            <span>{ann.text}</span>
+            <button className="ann-x" aria-label="Dismiss" onClick={() => { setAnnOff(ann.text); try { sessionStorage.setItem("so:annOff", ann.text); } catch { /* ignore */ } }}><X size={15} /></button>
+          </div>
+        )}
         <header className="nav">
           <button className="brand notranslate" translate="no" onClick={() => go(tab)}>
             <span className="logo"><Sparkles size={18} /></span>
@@ -119,13 +144,13 @@ export default function App() {
             <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search symbol: TCS.NS, AAPL, ^NSEI..." enterKeyHint="search" autoCapitalize="characters" />
           </form>
           <nav className="seg dock" aria-label="Sections">
-            {TABS.filter((t) => PRIMARY.includes(t[0])).map(([k, Icon, full, short]) => (
+            {tabs.filter((t) => PRIMARY.includes(t[0])).map(([k, Icon, full, short]) => (
               <button key={k} className={tab === k && !more ? "on" : ""} onClick={() => go(k)}>
                 <Icon size={14} /><span className="lbl-full">{full}</span><span className="lbl-short">{short}</span>
               </button>
             ))}
             <button className={more || inMore ? "on" : ""} onClick={() => setMore(!more)} aria-expanded={more}>
-              <Menu size={14} /><span className="lbl-full">{inMore && !more ? TABS.find((t) => t[0] === tab)[2] : "More"}</span><span className="lbl-short">More</span>
+              <Menu size={14} /><span className="lbl-full">{inMore && !more ? (TABS.find((t) => t[0] === tab) || [])[2] : "More"}</span><span className="lbl-short">More</span>
             </button>
           </nav>
           <button className="icon-btn notranslate" translate="no" onClick={() => go("settings")} title="Language and settings" aria-label="Language and settings">
@@ -144,7 +169,7 @@ export default function App() {
           <>
             <div className="more-ov" onClick={() => setMore(false)} />
             <div className="more-panel" role="menu">
-              {TABS.filter((t) => !PRIMARY.includes(t[0])).map(([k, Icon, full, , desc]) => (
+              {tabs.filter((t) => !PRIMARY.includes(t[0])).map(([k, Icon, full, , desc]) => (
                 <button key={k} className={tab === k ? "on" : ""} onClick={() => go(k)}>
                   <span className="mi"><Icon size={18} /></span><span><b>{full}</b><small>{desc}</small></span>
                 </button>
@@ -173,6 +198,8 @@ export default function App() {
             <Picks market={market} onPick={openSymbol} />
           ) : tab === "settings" ? (
             <Settings market={market} setMarket={setMarket} onClose={() => go(prevTab.current)} />
+          ) : tab === "admin" ? (
+            <Admin />
           ) : (
             <Scanner market={market} onPick={openSymbol} />
           )}
@@ -189,7 +216,7 @@ export default function App() {
         </footer>
       </div>
       <TranslateToast />
-      <Voice market={market} lang={lang} screen={symbol ? `stock ${symbol}` : tab} onAction={onVoiceAction} />
+      {cfg.flags?.voice !== false && <Voice market={market} lang={lang} screen={symbol ? `stock ${symbol}` : tab} onAction={onVoiceAction} />}
     </>
   );
 }

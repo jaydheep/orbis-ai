@@ -7,6 +7,7 @@ os.makedirs("/tmp/yf-cache", exist_ok=True)
 yf.set_tz_cache_location("/tmp/yf-cache")
 
 # Importing registers these routes on the shared router that main.py includes.
+from . import admin  # noqa: E402,F401
 from . import metals  # noqa: E402,F401
 from . import hub  # noqa: E402,F401
 from . import radar  # noqa: E402,F401
