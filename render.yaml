@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: stock-oracle-api
+    name: orbis-api
     runtime: python
     rootDir: backend
     buildCommand: pip install -r requirements.txt

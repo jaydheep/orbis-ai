@@ -29,7 +29,7 @@ const TABS = [
   ["guide", BookOpen, "Order Guide", "Guide", "Delivery, Intraday, MTF explained"],
   ["picks", Crown, "Quick Picks", "Picks", "Fast buy list with allocation"],
   ["scan", RadarIcon, "Scanner", "Scan", "Up, down and trending stocks"],
-  ["settings", SettingsIcon, "Settings", "Settings", "Language (all languages) and preferences"],
+  ["settings", SettingsIcon, "Settings", "Settings", "Language, voice and preferences"],
 ];
 const PRIMARY = ["buy", "radar", "live", "metals"];
 const HUBS = ["ai", "crypto", "economy", "world", "sectors"];
@@ -112,7 +112,7 @@ export default function App() {
         <header className="nav">
           <button className="brand notranslate" translate="no" onClick={() => go(tab)}>
             <span className="logo"><Sparkles size={18} /></span>
-            Stock<b>Oracle</b> <em>AI</em>
+            Orb<b>is</b> <em>AI</em>
           </button>
           <form className="search" onSubmit={submit}>
             <Search size={16} />

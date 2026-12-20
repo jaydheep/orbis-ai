@@ -5,7 +5,7 @@ import { BCP, Mic, loadPrefs, savePrefs } from "../voiceEngine.js";
 import { clearVoiceprint, enroll, features, loadVoiceprint, saveVoiceprint, verify } from "../voiceprint.js";
 
 const PROMPTS = [
-  "Hey Oracle, what is the best stock to buy today?",
+  "Hey Orbi, what is the best stock to buy today?",
   "Tell me the gold rate and how the market is doing right now.",
   "Open the crypto screen and show me Bitcoin.",
   "Which sector is leading, and what are the risks?",
@@ -74,7 +74,7 @@ export default function VoiceSetup() {
     const s = window.speechSynthesis;
     if (!s) return;
     s.cancel();
-    const u = new SpeechSynthesisUtterance("Hi, I am Oracle. This is how I sound.");
+    const u = new SpeechSynthesisUtterance("Hi, I am Orbi. This is how I sound.");
     u.lang = BCP[lang] || "en-IN"; u.rate = p.rate;
     const v = voices.find((x) => x.name === p.voiceName);
     if (v) u.voice = v;
@@ -84,7 +84,7 @@ export default function VoiceSetup() {
   return (
     <div className="card vs">
       <h3><Fingerprint size={16} /> Voice assistant and my voice</h3>
-      <p className="muted vs-note">Tap the round mic button on any screen to talk to Oracle. Register your voice so it answers only you and ignores everyone else.</p>
+      <p className="muted vs-note">Tap the round mic button on any screen to talk to Orbi. Register your voice so it answers only you and ignores everyone else.</p>
 
       <div className="vs-status">
         {vp ? <span className="vs-ok"><Check size={15} /> Voice registered ({vp.n} samples)</span> : <span className="vs-no"><AlertTriangle size={15} /> No voice registered yet</span>}
@@ -104,7 +104,7 @@ export default function VoiceSetup() {
             <small className="muted">Use your normal voice, in a quiet place, holding the phone the way you normally do. You can read it in any language you like.</small>
           </>) : (<>
             <div className="vs-step">Voice test</div>
-            <p className="vs-prompt">Say anything for a few seconds, for example "Hey Oracle, what is the gold rate?"</p>
+            <p className="vs-prompt">Say anything for a few seconds, for example "Hey Orbi, what is the gold rate?"</p>
           </>)}
           <div className="vs-meter"><i style={{ width: `${level * 100}%` }} /></div>
           {res && !res.reason && (<div className={`vs-res ${res.ok ? "ok" : "no"}`}><b>{res.ok ? "Matches your voice" : "Does not match your voice"}</b><span>Match score {res.conf}%</span></div>)}
@@ -143,7 +143,7 @@ export default function VoiceSetup() {
         </div>
       </div>
       <div className="se-row">
-        <span>Show captions on the assistant screen</span>
+        <span>Show captions on the assistant</span>
         <label className="vs-sw"><input type="checkbox" checked={p.captions} onChange={(e) => upd({ captions: e.target.checked })} /><i /></label>
       </div>
       <small className="muted">Voice matching runs on your device and only numbers about your voice are stored, never a recording. It is a convenience filter, not a security lock: noise, another microphone or a very similar voice can fool it.</small>

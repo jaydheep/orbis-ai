@@ -10,11 +10,11 @@ from .gemini import GeminiError
 from .live import router
 
 EXTRA = (
-    "IMPORTANT: the user's message arrives as AUDIO because they are speaking to you. Listen carefully; it may be in any language, or Tanglish "
+    "IMPORTANT: the user's message arrives as AUDIO because they are speaking to you. Listen carefully; it may be in any language, including Tamil, or Tanglish "
     "(Tamil mixed with English). If there is no clear request or question for you (silence, noise, background talk, a TV, a cough, cut-off words), "
     "reply with exactly [ignore] and nothing else. Otherwise start your reply with [heard: <the user's words, transcribed in the language and script they spoke>] "
-    "and then, on the same line, your spoken answer. Reply in the app language; if the app language is English and the user spoke another language, "
-    "reply in the language they spoke (use Tanglish for mixed Tamil and English speech)."
+    "and then, on the same line, your spoken answer. Always answer in the same language the user spoke (if they spoke Tamil, answer in Tamil script). "
+    "Exception: if the app language is Tanglish, answer Tamil or Tanglish speech in Tanglish (Tamil in English letters)."
 )
 
 

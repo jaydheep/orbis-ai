@@ -1,17 +1,20 @@
-# StockOracle AI
+# Orbis
 
-AI-powered stock market predictor. **React** frontend, **Python (FastAPI)** backend, **Google Gemini** for the analysis.
+**Your world of markets, powered by AI.** React frontend, Python (FastAPI) backend, Google Gemini.
 
-It pulls each stock's **complete price history (from its first trading day to today)**, computes technical and long-term statistics (CAGR, drawdown, volatility, SMA 50/200, RSI, MACD, yearly returns), and asks Gemini for an outlook: which stocks look likely to trend **up**, which look likely to go **down**, and what is trending now. Everything is shown in a dark, glassmorphism dashboard with a full-history chart and a 90-day projection band.
+Orbis puts stocks, gold and silver, crypto, the economy, world markets, sectors and AI news in one place, and lets you talk to it. Say "Orbi, open gold" in any language and it opens the screen and explains it.
 
 > Educational project. Predictions are model opinions, not financial advice. Nobody can reliably predict markets.
 
-## Features
-- Market scanner (India NSE / US): AI picks for **Likely Up**, **Likely Down**, **Trending now**, plus a sortable table
-- Deep dive for any Yahoo Finance symbol (`RELIANCE.NS`, `TCS.NS`, `AAPL`, `NVDA`, `^NSEI`...)
-- Full-history chart (ALL / 10Y / 5Y / 1Y / 6M, log scale toggle) with projection band
-- AI verdict: outlook, confidence, target range, drivers, risks, history insight
-- Works without a Gemini key too (falls back to a rule-based technical score)
+## What is inside
+- **Buy Stocks**: the AI's top picks with price outlook (how high, how low), days and dates to target, month patterns, news and world-event sensitivity, buy zone, target and stop-loss. Researched with Gemini + Google Search, once per checkpoint (30 min after the open, then hourly)
+- **Invest Now**: cross-asset radar (stocks, indices, gold, crypto, sectors) ranked by speed and risk with simulated odds and an AI strategist
+- **Live Updates**: market updates 30 minutes after the open, then hourly until the close
+- **Gold & Silver**: live rates in rupees or dollars, 24K/22K/18K rate card, full history, when it rose and fell
+- **Tech & AI, Crypto, Economy, World Markets, Sectors**: live prices, the latest headlines and an AI briefing
+- **Order Guide**: Delivery vs Intraday vs MTF explained, with an order planner
+- **Voice assistant (Orbi)**: hands-free, understands any language (including Tamil and Tanglish), optional voice lock that answers only your registered voice, opens screens and explains them
+- **130+ languages** plus Tanglish, applied to every screen automatically
 
 ## Run locally
 
@@ -31,8 +34,9 @@ npm install
 npm run dev                 # http://localhost:5173 (proxies /api to :8000)
 ```
 
-## Deploy
-- **Backend (Render)**: New Web Service from this repo, root `backend`, uses `render.yaml`. Add env var `GEMINI_API_KEY`. Set `ALLOWED_ORIGINS` to your Vercel URL.
-- **Frontend (Vercel)**: Import repo, root directory `frontend`, framework Vite. Add env var `VITE_API_URL` = your Render backend URL.
+## Deploy (Vercel)
+Create two Vercel projects from this repo:
+- **Backend**: root directory `backend` (FastAPI). Env vars: `GEMINI_API_KEY`, optional `GEMINI_MODEL`, `GEMINI_GROUNDED_MODEL`, `GOOGLE_TRANSLATE_API_KEY`, `ALLOWED_ORIGINS`
+- **Frontend**: root directory `frontend` (Vite). Env var `VITE_API_URL` = the backend URL
 
-**Never commit your API key.** It lives only in `.env` / hosting environment variables.
+**Never commit your API keys.** They live only in `.env` and hosting environment variables.
