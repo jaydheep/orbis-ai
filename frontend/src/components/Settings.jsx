@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, Globe, Languages, Loader2, Search, Settings as SettingsIcon, Trash2, X } from "lucide-react";
 import { LANGS, POPULAR, getLang, retry, setLanguage, subscribe } from "../i18n.js";
+import VoiceSetup from "./VoiceSetup.jsx";
 import "../i18n.css";
 
 export function TranslateToast() {
@@ -44,7 +45,7 @@ export default function Settings({ market, setMarket, onClose }) {
         <button className="se-x" onClick={onClose} aria-label="Close settings" title="Close"><X size={20} /></button>
         <span className="pill"><SettingsIcon size={13} style={{ verticalAlign: -2 }} /> Settings</span>
         <h1>Make it <span className="grad">yours.</span></h1>
-        <p>Choose your language and the whole site changes, every screen, every message.</p>
+        <p>Choose your language and the whole site changes, every screen, every message. Set up your voice for the assistant.</p>
       </section>
 
       <div className="card">
@@ -70,6 +71,8 @@ export default function Settings({ market, setMarket, onClose }) {
         {list.length === 0 && <p className="muted">No language found.</p>}
       </div>
 
+      <VoiceSetup />
+
       <div className="card se-info">
         <h3><Globe size={16} /> How translation works</h3>
         <ul>
@@ -87,7 +90,7 @@ export default function Settings({ market, setMarket, onClose }) {
         </div>
         <div className="se-row">
           <span>Saved data on this device (research, translations)</span>
-          <button className="ghost" onClick={() => { Object.keys(localStorage).filter((k) => k.startsWith("so:") && k !== "so:lang" && k !== "so:market").forEach((k) => localStorage.removeItem(k)); location.reload(); }}><Trash2 size={14} /> Clear</button>
+          <button className="ghost" onClick={() => { Object.keys(localStorage).filter((k) => k.startsWith("so:") && !["so:lang", "so:market", "so:vp", "so:voice2"].includes(k)).forEach((k) => localStorage.removeItem(k)); location.reload(); }}><Trash2 size={14} /> Clear</button>
         </div>
       </div>
 
