@@ -1,5 +1,8 @@
 {
   "functions": {
-    "app/main.py": { "maxDuration": 60 }
+    "app/main.py": {
+      "maxDuration": 60,
+      "excludeFiles": "{**/__pycache__/**,**/tests/**,**/*.pyi}"
+    }
   }
 }
