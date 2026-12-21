@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { AlertTriangle, Check, Globe, Languages, Loader2, Search, Settings as SettingsIcon, Trash2, X } from "lucide-react";
-import { LANGS, POPULAR, getLang, retry, setLanguage, subscribe } from "../i18n.js";
+import { LANGS, POPULAR, getLang, getScope, retry, setLanguage, setScope, subscribe } from "../i18n.js";
 import VoiceSetup from "./VoiceSetup.jsx";
 import "../i18n.css";
 
@@ -18,6 +18,7 @@ export function TranslateToast() {
 
 export default function Settings({ market, setMarket, onClose }) {
   const [lang, setLang] = useState(getLang());
+  const [scope, setScopeState] = useState(getScope());
   const [q, setQ] = useState("");
   useEffect(() => subscribe((s) => setLang(s.lang)), []);
   useEffect(() => {
@@ -27,6 +28,7 @@ export default function Settings({ market, setMarket, onClose }) {
   }, [onClose]);
 
   const pick = (code) => { setLanguage(code); setLang(code); };
+  const pickScope = (v) => { setScope(v); setScopeState(v); };
   const cur = LANGS.find((l) => l[0] === lang);
   const list = useMemo(() => {
     const t = q.trim().toLowerCase();
@@ -56,11 +58,21 @@ export default function Settings({ market, setMarket, onClose }) {
           {lang !== "en" && <button className="ghost" onClick={() => pick("en")}>Back to English</button>}
         </div>
 
+        {lang !== "en" && (
+          <>
+            <div className="se-row">
+              <span>What to translate</span>
+              <div className="seg">{[["auto", "Auto"], ["all", "Everything"], ["prose", "Paragraphs and news only"]].map(([k, l]) => <button key={k} className={scope === k ? "on" : ""} onClick={() => pickScope(k)}>{l}</button>)}</div>
+            </div>
+            <p className="muted se-hint">Auto: Tanglish changes only paragraphs, descriptions and news, so tabs, buttons and headings stay in English. Other languages change everything. Names such as Gemini, coins, companies and tickers always stay in English.</p>
+          </>
+        )}
+
         <div className="se-feat notranslate" translate="no">
           <Btn l={LANGS[0]} big />
           <Btn l={LANGS[1]} big />
         </div>
-        <p className="muted se-hint">Tanglish shows Tamil written in English letters, for example "pangu" instead of "பங்கு".</p>
+        <p className="muted se-hint">Tanglish shows Tamil written in English letters, for example "market romba strong-ah irukku".</p>
 
         <h4 className="se-h">Popular</h4>
         <div className="se-grid notranslate" translate="no">{popular.map((l) => <Btn key={l[0]} l={l} />)}</div>
@@ -76,7 +88,7 @@ export default function Settings({ market, setMarket, onClose }) {
       <div className="card se-info">
         <h3><Globe size={16} /> How translation works</h3>
         <ul>
-          <li>Every visible word on every screen is translated automatically, including new screens and live news. Prices, tickers and numbers stay as they are.</li>
+          <li>Text on every screen is translated automatically, including new screens and live news. Prices, tickers, coin and company names and numbers stay as they are.</li>
           <li>The first time you open a screen in a new language it can take a few seconds. After that it is saved on your device.</li>
           <li>It is machine translation, so financial terms can be a little imperfect. The English original is always one tap away.</li>
         </ul>
@@ -90,7 +102,7 @@ export default function Settings({ market, setMarket, onClose }) {
         </div>
         <div className="se-row">
           <span>Saved data on this device (research, translations)</span>
-          <button className="ghost" onClick={() => { Object.keys(localStorage).filter((k) => k.startsWith("so:") && !["so:lang", "so:market", "so:vp", "so:voice2"].includes(k)).forEach((k) => localStorage.removeItem(k)); location.reload(); }}><Trash2 size={14} /> Clear</button>
+          <button className="ghost" onClick={() => { Object.keys(localStorage).filter((k) => k.startsWith("so:") && !["so:lang", "so:market", "so:vp", "so:voice2", "so:trscope"].includes(k)).forEach((k) => localStorage.removeItem(k)); location.reload(); }}><Trash2 size={14} /> Clear</button>
         </div>
       </div>
 

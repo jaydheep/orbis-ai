@@ -1,4 +1,4 @@
-import { tamilToLatin } from "./translit.js";
+import { isProse, protect, restore } from "./protect.js";
 
 // [code, English name, native name]. "tanglish" is Tamil written in English letters.
 export const LANGS = [
@@ -39,7 +39,7 @@ const BASE = import.meta.env.VITE_API_URL || "";
 const RTL = new Set(["ar", "he", "fa", "ur", "ps", "sd", "ug", "yi", "dv", "ckb"]);
 const SKIP = "script,style,noscript,textarea,code,pre,svg,option,[translate=no],.notranslate,.mono";
 const ATTRS = ["placeholder", "title", "aria-label"];
-const LS = "so:tr:";
+const LS = "so:tr2:";
 
 const S = {
   lang: "en", obs: null, timer: null, running: false, again: false, pending: 0, error: null,
@@ -50,6 +50,14 @@ const emit = () => subs.forEach((f) => f({ lang: S.lang, pending: S.pending, err
 export const subscribe = (f) => { subs.add(f); return () => subs.delete(f); };
 export const getLang = () => S.lang;
 const root = () => document.getElementById("root");
+
+// What to translate: "auto" (Tanglish changes paragraphs and news only, other languages change everything), "all", or "prose".
+export const getScope = () => { try { return localStorage.getItem("so:trscope") || "auto"; } catch { return "auto"; } };
+const proseOnly = () => { const v = getScope(); return v === "prose" || (v === "auto" && S.lang === "tanglish"); };
+export function setScope(v) {
+  try { localStorage.setItem("so:trscope", v); } catch { /* ignore */ }
+  if (S.lang !== "en") setLanguage(S.lang);
+}
 
 function loadCache(lang) {
   try { S.cache = new Map(Object.entries(JSON.parse(localStorage.getItem(LS + lang) || "{}"))); } catch { S.cache = new Map(); }
@@ -71,6 +79,7 @@ const eligible = (t) => /\p{L}/u.test(t) && t.trim().length >= 2 && !/^[A-Z0-9.^
 
 // Finds every visible piece of text (and placeholder/title attributes) that still needs translating.
 function collect(el) {
+  const prose = proseOnly();
   const items = [];
   const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
   for (let n = w.nextNode(); n; n = w.nextNode()) {
@@ -78,28 +87,29 @@ function collect(el) {
     if (!p || p.closest(SKIP)) continue;
     const cur = n.data;
     if (S.shown.get(n) === cur) continue; // already translated
-    if (!eligible(cur)) continue;
+    if (!eligible(cur) || (prose && !isProse(cur))) continue;
     S.orig.set(n, cur);
     items.push({ node: n, text: cur });
   }
-  el.querySelectorAll(ATTRS.map((a) => `[${a}]`).join(",")).forEach((e) => {
-    if (e.closest(SKIP)) return;
-    ATTRS.forEach((a) => {
-      const cur = e.getAttribute(a);
-      if (!cur || !eligible(cur)) return;
-      const rec = S.attrs.get(e)?.[a];
-      if (rec && rec.shown === cur) return;
-      items.push({ el: e, attr: a, text: cur });
+  if (!prose) {
+    el.querySelectorAll(ATTRS.map((a) => `[${a}]`).join(",")).forEach((e) => {
+      if (e.closest(SKIP)) return;
+      ATTRS.forEach((a) => {
+        const cur = e.getAttribute(a);
+        if (!cur || !eligible(cur)) return;
+        const rec = S.attrs.get(e)?.[a];
+        if (rec && rec.shown === cur) return;
+        items.push({ el: e, attr: a, text: cur });
+      });
     });
-  });
+  }
   return items;
 }
 
 async function fetchBatch(lang, texts) {
-  const r = await fetch(`${BASE}/api/translate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang: lang === "tanglish" ? "ta" : lang, texts }) });
+  const r = await fetch(`${BASE}/api/translate`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ lang, texts }) });
   if (!r.ok) throw new Error((await r.json().catch(() => ({}))).detail || r.statusText);
-  const j = await r.json();
-  return j.texts.map((t) => (t == null ? null : lang === "tanglish" ? tamilToLatin(t) : t));
+  return (await r.json()).texts;
 }
 
 async function ensure(lang, texts) {
@@ -108,7 +118,7 @@ async function ensure(lang, texts) {
   const chunks = [];
   let cur = [], len = 0;
   for (const t of need) {
-    if (cur.length >= 60 || len + t.length > 5000) { chunks.push(cur); cur = []; len = 0; }
+    if (cur.length >= 50 || len + t.length > 5000) { chunks.push(cur); cur = []; len = 0; }
     cur.push(t); len += t.length;
   }
   if (cur.length) chunks.push(cur);
@@ -137,8 +147,9 @@ function watch(on) {
 function apply(items) {
   watch(false); // our own edits must not trigger another scan
   for (const it of items) {
-    const core = it.text.trim();
-    const tr = S.cache.get(core);
+    const tr0 = S.cache.get(it.prep.p);
+    if (!tr0) continue;
+    const tr = restore(tr0, it.prep.terms); // puts names such as Gemini back; null means a name got lost, so keep the English
     if (!tr) continue;
     const val = it.text.match(/^\s*/)[0] + tr + it.text.match(/\s*$/)[0];
     if (it.node) {
@@ -155,7 +166,7 @@ function apply(items) {
   watch(true);
 }
 
-function restore() {
+function restoreAll() {
   watch(false);
   S.nodes.forEach((n) => { if (n.isConnected && n.data === S.shown.get(n)) n.data = S.orig.get(n); S.shown.delete(n); });
   S.nodes.clear();
@@ -175,7 +186,13 @@ async function run() {
   try {
     const items = collect(root());
     if (items.length) {
-      await ensure(lang, [...new Set(items.map((i) => i.text.trim()))]);
+      const prepared = new Map();
+      items.forEach((i) => {
+        const core = i.text.trim();
+        if (!prepared.has(core)) prepared.set(core, protect(core));
+        i.prep = prepared.get(core);
+      });
+      await ensure(lang, [...new Set([...prepared.values()].map((v) => v.p))]);
       if (S.lang === lang) apply(items);
     }
   } finally {
@@ -191,7 +208,7 @@ function schedule() {
 
 export function setLanguage(code) {
   if (!LANGS.some((l) => l[0] === code)) return;
-  restore();
+  restoreAll();
   S.lang = code; S.error = null; S.pending = 0;
   try { localStorage.setItem("so:lang", code); } catch { /* ignore */ }
   const base = code === "tanglish" ? "ta" : code;
