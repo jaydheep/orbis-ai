@@ -24,7 +24,7 @@ export function tamilToLatin(text) {
       if (c === "க" && next === PULLI && ch[i + 2] === "ஷ") { out += "ksh"; i += 2; reset(); continue; }
       let base = C[c];
       if (next === PULLI) {
-        out += base; // consonant at the end of a syllable keeps its hard sound
+        out += c === "ங" ? "n" : base; // consonant at the end of a syllable keeps its hard sound; "ங்க" reads as "nga"
         prevNasal = NASAL.has(c); prevCons = c; prevVowel = false; i++;
         continue;
       }

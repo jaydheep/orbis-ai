@@ -27,8 +27,8 @@ def tamil_to_latin(text: str) -> str:
                 out.append("ksh"); prev_v = prev_n = False; prev_c = None; i += 3
                 continue
             base = C[c]
-            if nxt == PULLI:  # consonant at the end of a syllable keeps its hard sound
-                out.append(base); prev_n, prev_c, prev_v = c in NASAL, c, False; i += 2
+            if nxt == PULLI:  # consonant at the end of a syllable keeps its hard sound; "ங்க" reads as "nga"
+                out.append("n" if c == "ங" else base); prev_n, prev_c, prev_v = c in NASAL, c, False; i += 2
                 continue
             if (prev_v or prev_n) and base in VOICE and prev_c != c:
                 base = VOICE[base]
