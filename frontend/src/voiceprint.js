@@ -113,7 +113,7 @@ export function enroll(list) {
   const floors = [0, 1, 2].map((g) => 0.6 * median(sd.filter((_, d) => group(d) === g)) + 1e-3);
   const sg = sd.map((s, d) => Math.max(s, floors[group(d)]));
   const w = sg.map((_, d) => WEIGHT[group(d)]);
-  const t = { v: 1, mu, sg, w, thr: 1.5, n, created: Date.now() };
+  const t = { v: 2, mu, sg, w, thr: 1.5, n, created: Date.now(), fs: list.map((f) => Array.from(f, (x) => (Number.isFinite(x) ? x : null))) };
   let worst = 0;
   for (let i = 0; i < n; i++) {
     const rest = list.filter((_, j) => j !== i);
@@ -133,6 +133,22 @@ export function verify(samples, sens = "normal") {
   const r = dist(f, t) / (t.thr * (MULT[sens] || 1));
   const rn = dist(f, t) / t.thr;
   return { ok: r <= 1, r, conf: Math.round(100 * Math.max(0, Math.min(1, 1.25 - 0.55 * rn))) };
+}
+
+// When the face check has confirmed it is you but your voice did not match, that recording is added to your voice sample set,
+// so voice matching gets better over time. The first five registered samples are always kept.
+export function learn(samples) {
+  const t = loadVoiceprint();
+  if (!t?.fs) return false;
+  const f = features(samples);
+  if (!f) return false;
+  const list = t.fs.map((a) => Float64Array.from(a, (x) => (x == null ? NaN : x)));
+  list.push(f);
+  const keep = list.length > 20 ? [...list.slice(0, 5), ...list.slice(-15)] : list;
+  const nt = enroll(keep);
+  nt.created = t.created;
+  saveVoiceprint(nt);
+  return true;
 }
 
 export const loadVoiceprint = () => { try { return JSON.parse(localStorage.getItem(KEY)); } catch { return null; } };

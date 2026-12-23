@@ -1,7 +1,16 @@
 // Microphone capture with voice-activity detection, plus helpers shared by the assistant and the voice setup screen.
 const PK = "so:voice2";
-export const defaultPrefs = { lock: false, sens: "normal", rate: 1, silence: 1000, captions: true, muted: false, voiceName: "" };
-export const loadPrefs = () => { try { return { ...defaultPrefs, ...JSON.parse(localStorage.getItem(PK) || "{}") }; } catch { return { ...defaultPrefs }; } };
+// verify: who may talk to the assistant: off (anyone), voice, face, or either (face OR voice is enough)
+export const defaultPrefs = { verify: "off", sens: "normal", rate: 1, silence: 1000, captions: true, muted: false, voiceName: "" };
+export const loadPrefs = () => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(PK) || "{}") || {};
+    const p = { ...defaultPrefs, ...raw };
+    if (raw.verify === undefined) p.verify = raw.lock ? "voice" : "off"; // older versions only had a voice lock
+    delete p.lock;
+    return p;
+  } catch { return { ...defaultPrefs }; }
+};
 export const savePrefs = (p) => { try { localStorage.setItem(PK, JSON.stringify(p)); } catch { /* ignore */ } };
 
 export const BCP = { en: "en-IN", tanglish: "en-IN", ta: "ta-IN", hi: "hi-IN", te: "te-IN", ml: "ml-IN", kn: "kn-IN", bn: "bn-IN", mr: "mr-IN", gu: "gu-IN", pa: "pa-IN", ur: "ur-PK", ar: "ar-SA", fr: "fr-FR", es: "es-ES", de: "de-DE", "zh-CN": "zh-CN", "zh-TW": "zh-TW", ja: "ja-JP", ko: "ko-KR", ru: "ru-RU", pt: "pt-BR", id: "id-ID", it: "it-IT", tr: "tr-TR", nl: "nl-NL", th: "th-TH", vi: "vi-VN", pl: "pl-PL", uk: "uk-UA", he: "he-IL", fa: "fa-IR", sv: "sv-SE", el: "el-GR", ne: "ne-NP", si: "si-LK" };
@@ -24,7 +33,7 @@ export function ttsLangFor(text, appLang) {
   if (/[\u0400-\u04FF]/.test(t)) return appLang === "uk" ? "uk-UA" : "ru-RU";
   if (/[\u0370-\u03FF]/.test(t)) return "el-GR";
   if (/[\u0590-\u05FF]/.test(t)) return "he-IL";
-  if (/[\u0E00-\u0E7F]/.test(t)) return "th-IN".replace("IN", "TH");
+  if (/[\u0E00-\u0E7F]/.test(t)) return "th-TH";
   return BCP[appLang] || "en-IN";
 }
 
