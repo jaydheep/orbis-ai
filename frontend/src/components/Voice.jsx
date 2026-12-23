@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { AlertTriangle, Lock, Mic as MicIcon, Settings as SettingsIcon, Type, Volume2, VolumeX, X } from "lucide-react";
 import { Mic, encodeWav, loadPrefs, savePrefs, ttsLangFor } from "../voiceEngine.js";
-import { hasVoiceprint, verify } from "../voiceprint.js";
+import { hasVoiceprint, learn, verify } from "../voiceprint.js";
+import { FaceWatcher, hasFaceprint } from "../faceid.js";
 import { tamilToLatin } from "../translit.js";
 import { LANGS } from "../i18n.js";
 import "../voice.css";
+import "../face.css";
 
 const BASE = import.meta.env.VITE_API_URL || "";
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const HELLO = {
   en: "Hi, I'm Orbi. I'm listening.", tanglish: "Sollunga, naan Orbi. Kettukittu irukken.",
   ta: "சொல்லுங்கள், நான் ஆர்பி. கேட்கிறேன்.", hi: "नमस्ते, मैं ऑर्बी हूँ। बोलिए, मैं सुन रहा हूँ।",
@@ -31,19 +34,27 @@ function pickVoice(lang, name) {
   const pool = exact.length ? exact : vs.filter((v) => v.lang.toLowerCase().startsWith(l.slice(0, 2)));
   return pool.find((v) => /google|natural|neural|online/i.test(v.name)) || pool[0] || null;
 }
+const FACE_LABEL = { loading: "Loading face check...", none: "No face seen", present: "Face not matched", owner: "Face recognised", error: "Face check off" };
 
 // Compact assistant: it stays where you tapped, the app stays visible and usable behind it, and it opens screens for you when asked.
+// Who may talk to it: anyone, your voice, your face, or either your face or your voice.
 export default function Voice({ market, lang, screen, onAction }) {
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState("starting");
   const [cap, setCap] = useState({ heard: "", reply: "" });
   const [err, setErr] = useState("");
   const [prefs, setPrefs] = useState(loadPrefs());
-  const [lockOn, setLockOn] = useState(false);
+  const [lockLabel, setLockLabel] = useState("");
   const [expand, setExpand] = useState(false);
+  const [faceOn, setFaceOn] = useState(false);
+  const [faceSt, setFaceSt] = useState("loading");
 
   const micRef = useRef(null);
   const orbRef = useRef(null);
+  const prevRef = useRef(null);
+  const watcherRef = useRef(null);
+  const faceReady = useRef(Promise.resolve());
+  const modeRef = useRef({});
   const histRef = useRef([]);
   const prefsRef = useRef(prefs);
   const openRef = useRef(false);
@@ -76,13 +87,31 @@ export default function Voice({ market, lang, screen, onAction }) {
     });
   };
 
+  // Is the speaker allowed? Face and voice are checked on the device. In "either" mode a seen face is enough, and when it is
+  // hidden the voice can still let you in. When the face is confirmed but the voice did not match, that recording teaches the voice lock.
+  const allowed = async (samples) => {
+    const m = modeRef.current;
+    const p = prefsRef.current;
+    const faceActive = m.useFace && !m.faceBroken;
+    const voiceActive = m.useVoice || (m.useFace && m.faceBroken && hasVoiceprint());
+    if (!faceActive && !voiceActive) return true;
+    let faceOk = false;
+    let voiceOk = false;
+    if (faceActive) {
+      await Promise.race([faceReady.current, sleep(8000)]);
+      faceOk = watcherRef.current ? await watcherRef.current.isOwner() : false;
+    }
+    if (voiceActive && !faceOk) voiceOk = verify(samples, p.sens).ok;
+    if (faceOk && hasVoiceprint() && !verify(samples, p.sens).ok) learn(samples);
+    return (faceActive && faceOk) || (voiceActive && voiceOk);
+  };
+
   const handleSegment = async (samples) => {
     micRef.current?.pause();
-    const p = prefsRef.current;
-    if (p.lock && hasVoiceprint()) {
+    const m = modeRef.current;
+    if (m.useFace || m.useVoice) {
       setStatus("verifying");
-      const v = verify(samples, p.sens);
-      if (!v.ok) { setStatus("rejected"); setTimeout(listen, 1300); return; }
+      if (!(await allowed(samples))) { setStatus("rejected"); setTimeout(listen, 1300); return; }
     }
     setStatus("thinking"); setErr("");
     try {
@@ -108,12 +137,20 @@ export default function Voice({ market, lang, screen, onAction }) {
   const init = async () => {
     setStatus("starting"); setErr(""); setCap({ heard: "", reply: "" }); histRef.current = [];
     const p = loadPrefs();
-    setPrefs(p); setLockOn(p.lock && hasVoiceprint());
+    setPrefs(p);
+    const m = {
+      useFace: (p.verify === "face" || p.verify === "either") && hasFaceprint(),
+      useVoice: (p.verify === "voice" || p.verify === "either") && hasVoiceprint(),
+      faceBroken: false,
+    };
+    modeRef.current = m;
+    setFaceOn(m.useFace);
+    setLockLabel(m.useFace && m.useVoice ? "face or voice" : m.useFace ? "face" : m.useVoice ? "voice" : "");
     try {
-      const m = new Mic({ silenceMs: p.silence, maxMs: 14000, onSegment: handleSegment, onLevel: (r) => orbRef.current?.style.setProperty("--lv", Math.min(1, r * 14).toFixed(2)) });
-      await m.start();
-      m.pause();
-      micRef.current = m;
+      const mic = new Mic({ silenceMs: p.silence, maxMs: 14000, onSegment: handleSegment, onLevel: (r) => orbRef.current?.style.setProperty("--lv", Math.min(1, r * 14).toFixed(2)) });
+      await mic.start();
+      mic.pause();
+      micRef.current = mic;
     } catch {
       setErr("I cannot use the microphone. Allow microphone access for this site in your browser settings, then tap the orb.");
       setStatus("idle");
@@ -123,12 +160,30 @@ export default function Voice({ market, lang, screen, onAction }) {
     const sp = HELLO[ctxRef.current.lang] || HELLO.en;
     setCap({ heard: "", reply: sp });
     speak(sp, listen);
+    if (m.useFace) {
+      setFaceSt("loading");
+      faceReady.current = (async () => {
+        try {
+          const w = new FaceWatcher({ sens: p.sens, onState: (s) => setFaceSt(s.owner ? "owner" : s.present ? "present" : "none") });
+          await w.start();
+          if (!openRef.current) { w.stop(); return; }
+          watcherRef.current = w;
+          setFaceSt("none");
+        } catch (e) {
+          modeRef.current.faceBroken = true;
+          setFaceSt("error");
+          setErr(`Face check is unavailable (${e.message || "camera or model"}). ${hasVoiceprint() ? "Using your voice instead." : "Everyone is allowed for now."}`);
+        }
+      })();
+    }
   };
 
   const teardown = () => {
     stopSpeak();
     try { micRef.current?.stop(); } catch { /* ignore */ }
     micRef.current = null;
+    try { watcherRef.current?.stop(); } catch { /* ignore */ }
+    watcherRef.current = null;
     try { wake.current?.release(); } catch { /* ignore */ }
   };
   const close = () => { teardown(); setOpen(false); };
@@ -141,6 +196,12 @@ export default function Voice({ market, lang, screen, onAction }) {
     return () => { window.removeEventListener("keydown", onKey); teardown(); };
   }, [open]);
 
+  // Show the camera picture in the small face chip once the camera is running.
+  useEffect(() => {
+    const w = watcherRef.current;
+    if (prevRef.current && w?.cam) { prevRef.current.srcObject = w.cam.stream; prevRef.current.play?.().catch(() => {}); }
+  }, [faceSt, faceOn]);
+
   const toggle = (k) => { const n = { ...prefs, [k]: !prefs[k] }; setPrefs(n); savePrefs(n); if (k === "muted" && n.muted) { stopSpeak(); if (status === "speaking") listen(); } };
   const tapOrb = () => {
     if (status === "speaking") { stopSpeak(); listen(); }
@@ -148,7 +209,7 @@ export default function Voice({ market, lang, screen, onAction }) {
     else if (status === "idle" && !micRef.current) init();
   };
 
-  const label = { starting: "Starting the microphone...", listening: "Listening", verifying: "Checking your voice...", rejected: "Not recognised as your voice", thinking: "Thinking...", speaking: "Speaking", idle: "Tap the orb to start" }[status] || "Listening";
+  const label = { starting: "Starting the microphone...", listening: "Listening", verifying: "Checking who is speaking...", rejected: "Not recognised as you", thinking: "Thinking...", speaking: "Speaking", idle: "Tap the orb to start" }[status] || "Listening";
 
   if (!open) {
     return (<button className="vo-fab notranslate" translate="no" onClick={() => setOpen(true)} aria-label="Talk to the voice assistant" title="Talk to Orbi"><span className="vo-fab-orb" /><MicIcon size={22} /></button>);
@@ -162,7 +223,11 @@ export default function Voice({ market, lang, screen, onAction }) {
           <div className="vo-core">{status === "speaking" ? <span className="vo-wave"><i /><i /><i /><i /><i /></span> : status === "rejected" ? <X size={22} /> : <MicIcon size={22} />}</div>
         </div>
         <div className="vo-info">
-          <div className={`vo-st ${status}`}>{label}{lockOn && <span className="vo-lk"><Lock size={11} /> locked to your voice</span>}</div>
+          <div className={`vo-st ${status}`}>
+            {label}
+            {lockLabel && <span className="vo-lk"><Lock size={11} /> {lockLabel} lock</span>}
+            {faceOn && <span className={`vo-fc ${faceSt}`}><video ref={prevRef} muted playsInline autoPlay />{FACE_LABEL[faceSt]}</span>}
+          </div>
           {prefs.captions && (cap.heard || cap.reply) && (
             <div className={`vo-cap notranslate ${expand ? "x" : ""}`} translate="no" onClick={() => setExpand(!expand)}>
               {cap.heard && <p className="h">“{cap.heard}”</p>}
