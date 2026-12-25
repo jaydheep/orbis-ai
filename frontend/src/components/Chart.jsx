@@ -3,12 +3,16 @@ import { Area, ComposedChart, Line, ResponsiveContainer, Tooltip, XAxis, YAxis, 
 import { money } from "../util.js";
 
 const RANGES = [["ALL", null], ["10Y", 10], ["5Y", 5], ["1Y", 1], ["6M", 0.5]];
+const GREEN = "#2dffb0";
+const RED = "#ff4d7a";
 
+// The price line is green when the visible period ended higher than it started and red when it ended lower.
+// The projection is green when it points up from today's price and red when it points down.
 export default function Chart({ history, forecast, currency }) {
   const [range, setRange] = useState("ALL");
   const [log, setLog] = useState(false);
 
-  const data = useMemo(() => {
+  const { data, up, fcUp } = useMemo(() => {
     const yrs = RANGES.find((r) => r[0] === range)[1];
     let h = history;
     if (yrs) {
@@ -20,13 +24,20 @@ export default function Chart({ history, forecast, currency }) {
     const last = h[h.length - 1];
     const joined = h.map((p, i) => (i === h.length - 1 ? { ...p, f: p.c, band: [p.c, p.c] } : p));
     const fc = forecast.map((p) => ({ d: p.d, f: p.f, band: [p.lo, p.hi] }));
-    return last ? [...joined, ...fc] : joined;
+    return {
+      data: last ? [...joined, ...fc] : joined,
+      up: h.length > 1 ? h[h.length - 1].c >= h[0].c : true,
+      fcUp: fc.length && last ? fc[fc.length - 1].f >= last.c : true,
+    };
   }, [history, forecast, range]);
+
+  const col = up ? GREEN : RED;
+  const fcol = fcUp ? GREEN : RED;
 
   return (
     <div className="card chart-card">
       <div className="chart-head">
-        <h3>Full price history + 90-day projection</h3>
+        <h3>Full price history + 90-day projection <span className={`badge ${up ? "bullish" : "bearish"}`}>{up ? "rising" : "falling"} in this period</span></h3>
         <div className="range">
           {RANGES.map(([k]) => (
             <button key={k} className={range === k ? "on" : ""} onClick={() => setRange(k)}>{k}</button>
@@ -39,8 +50,8 @@ export default function Chart({ history, forecast, currency }) {
           <ComposedChart data={data} margin={{ top: 10, right: 8, left: 0, bottom: 0 }}>
             <defs>
               <linearGradient id="gp" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stopColor="#7c5cff" stopOpacity={0.55} />
-                <stop offset="100%" stopColor="#7c5cff" stopOpacity={0} />
+                <stop offset="0%" stopColor={col} stopOpacity={0.5} />
+                <stop offset="100%" stopColor={col} stopOpacity={0} />
               </linearGradient>
             </defs>
             <CartesianGrid stroke="rgba(255,255,255,.05)" vertical={false} />
@@ -57,9 +68,9 @@ export default function Chart({ history, forecast, currency }) {
               labelStyle={{ color: "#9aa0c3" }}
               formatter={(v, n) => (n === "band" ? [`${money(currency, v[0])} - ${money(currency, v[1])}`, "Range"] : [money(currency, v), n === "c" ? "Price" : "Projection"])}
             />
-            <Area type="monotone" dataKey="c" stroke="#8b7bff" strokeWidth={2} fill="url(#gp)" dot={false} isAnimationActive={false} />
-            <Area type="monotone" dataKey="band" stroke="none" fill="#00d4ff" fillOpacity={0.16} isAnimationActive={false} />
-            <Line type="monotone" dataKey="f" stroke="#00d4ff" strokeWidth={2} strokeDasharray="6 5" dot={false} isAnimationActive={false} />
+            <Area type="monotone" dataKey="c" stroke={col} strokeWidth={2} fill="url(#gp)" dot={false} isAnimationActive={false} />
+            <Area type="monotone" dataKey="band" stroke="none" fill={fcol} fillOpacity={0.16} isAnimationActive={false} />
+            <Line type="monotone" dataKey="f" stroke={fcol} strokeWidth={2} strokeDasharray="6 5" dot={false} isAnimationActive={false} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>

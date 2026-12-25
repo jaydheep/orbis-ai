@@ -14,3 +14,4 @@ from . import radar  # noqa: E402,F401
 from . import translate  # noqa: E402,F401
 from . import assistant  # noqa: E402,F401
 from . import voice_api  # noqa: E402,F401
+from . import quote  # noqa: E402,F401

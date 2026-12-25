@@ -25,6 +25,8 @@ const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } ca
 export const api = {
   // Owner's announcement banner and feature switches.
   config: () => get("/api/config"),
+  // Live prices for the red/green colours (refreshed every minute by the screens that show them).
+  quote: (symbols) => get(`/api/quote?symbols=${encodeURIComponent(symbols)}`),
   // Scanner data is reused for 20 minutes.
   scan: async (market) => {
     const key = `so:scan:${market}`;

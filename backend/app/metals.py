@@ -14,13 +14,21 @@ from .live import router
 
 OZ_G = 31.1035  # grams in a troy ounce
 
-# key: (Yahoo futures symbol, label, price unit)
+# key: (main Yahoo futures symbol, label, price unit)
 METALS = {
     "gold": ("GC=F", "Gold", "USD/oz"),
     "silver": ("SI=F", "Silver", "USD/oz"),
     "platinum": ("PL=F", "Platinum", "USD/oz"),
     "palladium": ("PA=F", "Palladium", "USD/oz"),
     "copper": ("HG=F", "Copper", "USD/lb"),
+}
+# If the main symbol fails (Yahoo sometimes rejects one request), the next one is tried so a rate never silently disappears.
+ALT = {
+    "gold": ["GC=F", "MGC=F", "XAUUSD=X"],
+    "silver": ["SI=F", "XAGUSD=X"],
+    "platinum": ["PL=F", "XPTUSD=X"],
+    "palladium": ["PA=F"],
+    "copper": ["HG=F"],
 }
 # Diamonds have no public live price. These listed companies only reflect diamond and jewellery demand.
 PROXIES = [
@@ -66,11 +74,22 @@ def _full(sym: str):
     return df
 
 
-def _safe_full(sym: str):
-    try:
-        return _full(sym)
-    except HTTPException:
-        return None
+def _safe_full(sym: str, tries: int = 3):
+    for i in range(tries):
+        try:
+            return _full(sym)
+        except HTTPException:
+            time.sleep(0.5 * (i + 1))
+    return None
+
+
+def _pick(key: str):
+    """The first symbol that works for this metal (with retries)."""
+    for sym in ALT[key]:
+        df = _safe_full(sym)
+        if df is not None:
+            return sym, df
+    return None, None
 
 
 def _live(sym: str):
@@ -114,20 +133,20 @@ def _pc(c, days):
     return _f(c.iloc[-1] / c.iloc[-1 - days] - 1, 4) if len(c) > days else None
 
 
-def _metal_row(key, df, live, fx):
-    sym, label, unit = METALS[key]
+def _metal_row(key, sym, df, live, fx):
+    _, label, unit = METALS[key]
     c = df["Close"]
     price, ts, prev = float(c.iloc[-1]), None, float(c.iloc[-2])
     if live:
         price, ts = live[0], live[1]
         prev = float(c.iloc[-2]) if live[2] == c.index[-1].date() else float(c.iloc[-1])
-    hi52, lo52 = c.tail(252), c.tail(252)
+    last252 = c.tail(252)
     ath_i = c.idxmax()
     return {
         "key": key, "symbol": sym, "label": label, "unit": unit, "price": _f(price), "last_ts": ts or df.index[-1].isoformat(),
         "chg_1d": _f(price / prev - 1, 4), "chg_1w": _pc(c, 5), "chg_1m": _pc(c, 21), "chg_3m": _pc(c, 63),
         "chg_1y": _pc(c, 252), "ath": _f(c.max()), "ath_date": str(ath_i.date()), "from_ath": _f(price / float(c.max()) - 1, 4),
-        "hi52": _f(hi52.max()), "lo52": _f(lo52.min()), "spark": [_f(x) for x in c.tail(30)],
+        "hi52": _f(last252.max()), "lo52": _f(last252.min()), "spark": [_f(x) for x in c.tail(30)],
     }
 
 
@@ -144,9 +163,13 @@ def _proxy(item):
 
 def _overview_sync():
     keys = list(METALS)
+
+    def pick(k):
+        sym, df = _pick(k)
+        return k, sym, df, (_live(sym) if sym else None)
+
     with ThreadPoolExecutor(max_workers=8) as ex:
-        fulls = list(ex.map(lambda k: _safe_full(METALS[k][0]), keys))
-        lives = list(ex.map(lambda k: _live(METALS[k][0]), keys))
+        picks = list(ex.map(pick, keys))  # keeps the order: gold first
         fx_df, fx_live = _safe_full("INR=X"), _live("INR=X")
         prox = list(ex.map(_proxy, PROXIES))
         news = list(ex.map(_news, ["GC=F", "SI=F"]))
@@ -155,7 +178,7 @@ def _overview_sync():
         fx = fx_live[0]
     elif fx_df is not None:
         fx = float(fx_df["Close"].iloc[-1])
-    metals = [_metal_row(k, df, lv, fx) for k, df, lv in zip(keys, fulls, lives) if df is not None]
+    metals = [_metal_row(k, sym, df, lv, fx) for k, sym, df, lv in picks if df is not None]
     seen, heads = set(), []
     for nl in news:
         for n in nl:
@@ -166,7 +189,8 @@ def _overview_sync():
     gold = next((m for m in metals if m["key"] == "gold"), None)
     silver = next((m for m in metals if m["key"] == "silver"), None)
     ratio = _f(gold["price"] / silver["price"], 1) if gold and silver and silver["price"] else None
-    return {"usdinr": _f(fx, 4), "metals": metals, "proxies": [p for p in prox if p], "headlines": heads[:10], "gold_silver_ratio": ratio}
+    return {"usdinr": _f(fx, 4), "metals": metals, "missing": [k for k in keys if k not in {m["key"] for m in metals}],
+            "proxies": [p for p in prox if p], "headlines": heads[:10], "gold_silver_ratio": ratio}
 
 
 async def _ai(data: dict):
@@ -198,7 +222,9 @@ async def _ai(data: dict):
 async def metals_overview(response: Response):
     """Latest gold, silver, platinum, palladium and copper rates, USD/INR, diamond-demand proxies, news and AI commentary."""
     hit = _over_cache.get("o")
-    if hit and time.time() - hit[0] < 120:
+    # A result that is missing a metal is only kept for 15 seconds, so a one-off failure is retried almost immediately.
+    ttl = 120 if hit and len(hit[1]["metals"]) == len(METALS) else 15
+    if hit and time.time() - hit[0] < ttl:
         data = hit[1]
     else:
         data = await asyncio.to_thread(_overview_sync)
@@ -206,7 +232,8 @@ async def metals_overview(response: Response):
             raise HTTPException(502, "Metal prices are unavailable right now. Try again shortly.")
         _over_cache["o"] = (time.time(), data)
     ai = await _ai(data)
-    response.headers["Cache-Control"] = "public, s-maxage=120, stale-while-revalidate=60"
+    complete = len(data["metals"]) == len(METALS)
+    response.headers["Cache-Control"] = "public, s-maxage=120, stale-while-revalidate=60" if complete else "no-store"
     return {**data, "ai": ai, "updated": datetime.now(timezone.utc).isoformat()}
 
 
@@ -214,8 +241,10 @@ RANGES = {"1m": 22, "3m": 66, "6m": 132, "1y": 252, "5y": 1260}
 
 
 def _detail_sync(key: str, rng: str):
-    sym, label, unit = METALS[key]
-    df = _full(sym)
+    _, label, unit = METALS[key]
+    sym, df = _pick(key)
+    if df is None:
+        raise HTTPException(502, f"No price data for {label} right now. Try again shortly.")
     c = df["Close"]
     fx = _safe_full("INR=X")
     if rng == "max":
