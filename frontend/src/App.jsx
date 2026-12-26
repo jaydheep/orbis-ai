@@ -14,6 +14,7 @@ import Admin from "./components/Admin.jsx";
 import Settings, { TranslateToast } from "./components/Settings.jsx";
 import Voice from "./components/Voice.jsx";
 import Deepdive from "./components/Deepdive.jsx";
+import LiveStrip from "./components/LiveStrip.jsx";
 import { api } from "./api.js";
 import { getLang, initTranslator, setLanguage, subscribe } from "./i18n.js";
 
@@ -178,7 +179,12 @@ export default function App() {
           </>
         )}
 
-        {symbol && <Deepdive symbol={symbol} onBack={backFromSymbol} />}
+        {symbol && (
+          <div className="stack">
+            <LiveStrip symbol={symbol} />
+            <Deepdive symbol={symbol} onBack={backFromSymbol} />
+          </div>
+        )}
 
         {/* The list screen is only hidden while a stock is open, never unmounted, so its data and scroll position survive. */}
         <div hidden={!!symbol}>
