@@ -1,5 +1,6 @@
 import json
 import os
+import time
 from collections import defaultdict
 
 import httpx
@@ -9,22 +10,30 @@ TOKEN = os.getenv("UPSTASH_REDIS_REST_TOKEN") or os.getenv("KV_REST_API_TOKEN") 
 
 
 class Store:
-    """Tiny key-value layer. With an Upstash/Vercel KV Redis connected it is persistent (analytics, settings, error log survive restarts);
-    without it everything lives in memory and resets whenever the serverless instance restarts."""
+    """Tiny key-value layer. With an Upstash/Vercel KV Redis connected it is persistent (analytics, settings, subscribers and the error log
+    survive restarts); without it everything lives in memory and resets whenever the serverless instance restarts."""
 
     def __init__(self):
         self.persistent = bool(URL and TOKEN)
         self.error = None
         self.hash = defaultdict(lambda: defaultdict(int))
         self.uv = defaultdict(set)
+        self.sets = defaultdict(set)
         self.lists = defaultdict(list)
-        self.kv = {}
+        self.kv = {}  # key -> (value, expires_at or None)
 
     async def _pipe(self, cmds):
         async with httpx.AsyncClient(timeout=3) as c:
             r = await c.post(URL + "/pipeline", headers={"Authorization": "Bearer " + TOKEN}, json=cmds)
             r.raise_for_status()
             return [x.get("result") for x in r.json()]
+
+    def _alive(self, k):
+        v = self.kv.get(k)
+        if v and v[1] and v[1] < time.time():
+            del self.kv[k]
+            return None
+        return v
 
     def _mem(self, cmds):
         out = []
@@ -45,11 +54,38 @@ class Store:
             elif op == "LRANGE":
                 out.append(self.lists[c[1]][int(c[2]): int(c[3]) + 1])
             elif op == "GET":
-                out.append(self.kv.get(c[1]))
+                v = self._alive(c[1]); out.append(v[0] if v else None)
             elif op == "SET":
-                self.kv[c[1]] = c[2]; out.append("OK")
+                args = [str(x).upper() if isinstance(x, str) else x for x in c[3:]]
+                exp = time.time() + int(c[c.index("EX") + 1]) if "EX" in c else None
+                if "NX" in args and self._alive(c[1]):
+                    out.append(None)
+                else:
+                    self.kv[c[1]] = (c[2], exp); out.append("OK")
+            elif op == "DEL":
+                n = 0
+                for k in c[1:]:
+                    n += 1 if self.kv.pop(k, None) else 0
+                out.append(n)
+            elif op == "INCR":
+                v = self._alive(c[1])
+                n = int(v[0]) + 1 if v else 1
+                self.kv[c[1]] = (str(n), v[1] if v else None); out.append(n)
+            elif op == "EXPIRE":
+                v = self._alive(c[1])
+                if v:
+                    self.kv[c[1]] = (v[0], time.time() + int(c[2]) if not v[1] else v[1])
+                out.append(1)
+            elif op == "SADD":
+                self.sets[c[1]].update(c[2:]); out.append(len(c) - 2)
+            elif op == "SMEMBERS":
+                out.append(sorted(self.sets.get(c[1], ())))
+            elif op == "SREM":
+                for m in c[2:]:
+                    self.sets[c[1]].discard(m)
+                out.append(1)
             else:
-                out.append(1)  # EXPIRE and anything else: nothing to do in memory
+                out.append(1)
         return out
 
     async def run(self, cmds):
@@ -61,6 +97,9 @@ class Store:
             except Exception as e:  # noqa: BLE001
                 self.error = str(e)[:150]
         return self._mem(cmds)
+
+    async def cmd(self, *args):
+        return (await self.run([list(args)]))[0]
 
     async def track(self, d, path, status, ms, client):
         ttl = 9 * 86400
@@ -104,11 +143,11 @@ class Store:
         return [{"date": d, "req": h(res[i * 5]), "err": h(res[i * 5 + 1]), "ms": h(res[i * 5 + 2]), "gem": h(res[i * 5 + 3]), "uv": int(res[i * 5 + 4] or 0)} for i, d in enumerate(dates)]
 
     async def get_cfg(self):
-        v = (await self.run([["GET", "cfg"]]))[0]
+        v = await self.cmd("GET", "cfg")
         try:
             return json.loads(v) if v else None
         except ValueError:
             return None
 
     async def set_cfg(self, cfg):
-        await self.run([["SET", "cfg", json.dumps(cfg)]])
+        await self.cmd("SET", "cfg", json.dumps(cfg))
